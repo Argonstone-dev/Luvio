@@ -1,0 +1,51 @@
+name: Move Files to Root and Deploy
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch: # Biar bisa dijalanin manual
+
+permissions:
+  contents: write # Butuh izin write buat nge-push balik ke repo
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Pakai PAT lu biar bisa push balik ke repo
+          token: ${{ secrets.NAMA_SECRET_PAT_LU }} 
+
+      - name: Move files from luvio to root
+        run: |
+          # Pindahin semua isi folder luvio ke root (termasuk hidden files)
+          shopt -s dotglob
+          mv luvio/* .
+          
+          # Hapus folder luvio yang udah kosong (opsional, biar bersih)
+          rmdir luvio
+
+      - name: Commit and Push changes
+        run: |
+          git config --global user.name "Argonstone-dev"
+          git config --global user.email "thegeeksfan1608@gmail.com"
+          git add .
+          git commit -m "Auto-move files from luvio to root" || echo "No changes to commit"
+          git push origin main
+
+      # --- BAGIAN DEPLOY GITHUB PAGES ---
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.' # Sekarang ambil dari root
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
