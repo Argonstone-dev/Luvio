@@ -26,12 +26,10 @@ jobs:
             exit 0
           fi
 
-          # Pindahin semua isi luvio ke root (termasuk hidden files)
+          # rsync merge folder yang namanya sama (kayak .github)
           shopt -s dotglob
-          mv luvio/* .
-
-          # Hapus folder luvio yang udah kosong
-          rmdir luvio
+          rsync -a luvio/ ./
+          rm -rf luvio
 
       - name: Commit and push
         run: |
