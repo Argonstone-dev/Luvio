@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           # Pakai PAT lu biar bisa push balik ke repo
-          token: ${{ secrets.NAMA_SECRET_PAT_LU }} 
+          token: ${{ secrets.PAT_TOKEN }} 
 
       - name: Move files from luvio to root
         run: |
