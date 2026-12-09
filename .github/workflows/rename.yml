@@ -1,0 +1,101 @@
+name: Rename to Luvio (UI only)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT }}
+          fetch-depth: 0
+
+      - name: Konfigurasi git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Replace bitchord & laya -> Luvio (UI only, skip sensitif)
+        run: |
+          set -e
+
+          # Ambil semua file yang di-track git, exclude README.md & folder .git
+          FILES=$(git ls-files | grep -v -E '(^|/)README\.md$' || true)
+
+          if [ -z "$FILES" ]; then
+            echo "Nggak ada file yang perlu diproses."
+            exit 0
+          fi
+
+          CHANGED=0
+          while IFS= read -r f; do
+            [ -f "$f" ] || continue
+
+            # Skip binary
+            if file --mime "$f" | grep -q 'charset=binary'; then
+              continue
+            fi
+
+            # Skip file yang jelas-jelas sensitif / config (isi string sensitif)
+            case "$f" in
+              *.env|*.env.*|.env|.env.*|\
+              *.pem|*.key|*.crt|*.p12|*.pfx|\
+              *.lock|package-lock.json|yarn.lock|pnpm-lock.yaml|\
+              *.min.js|*.min.css|*.map|\
+              .github/workflows/*|\
+              *secrets*|*credential*|*config*.json|*config*.yaml|*config*.yml)
+                echo "⏭ Skip (sensitif/config): $f"
+                continue
+                ;;
+            esac
+
+            # Cek apakah ada kata target
+            if ! grep -qiE 'bitchord|laya' "$f"; then
+              continue
+            fi
+
+            # Replace HANYA di konteks string tampilan:
+            # - di dalam kutip '...' / "..." / `...` (string literal)
+            # - di dalam teks HTML/JSX antar tag (>...<)
+            # - di file .md/.txt/.html/.jsx/.tsx/.vue/.svelte/.php/.blade.php
+            #
+            # Skip kalau baris mengandung indikator sensitif:
+            #   process.env, import.meta.env, os.environ, getenv,
+            #   API_KEY, SECRET, TOKEN, PASSWORD, PRIVATE_KEY,
+            #   http://, https://, ws://, wss://, mongodb://, postgres://, mysql://, redis://,
+            #   require(, import , from '...', id="...", key="...", name="...",
+            #   data-*, aria-*, class=, className=, style=
+            perl -i -pe '
+              next if /process\.env|import\.meta\.env|os\.environ|getenv|ENV\[/i;
+              next if /(API[_-]?KEY|SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE[_-]?KEY|ACCESS[_-]?KEY|AUTH)/i;
+              next if /(https?|wss?|mongodb|postgres|mysql|redis|ftp):\/\//i;
+              next if /^\s*(require|import)\s*\(/;
+              next if /^\s*from\s+["\x27]/;
+              next if /\b(id|key|name|data-[\w-]+|aria-[\w-]+|class|className|style|href|src|to|for|ref|v-model|v-bind|:[\w-]+)\s*=\s*["\x27]/;
+              s/\bbitchord\b/Luvio/gi;
+              s/\blaya\b/Luvio/gi;
+            ' "$f"
+
+            if ! git diff --quiet -- "$f"; then
+              CHANGED=$((CHANGED+1))
+              echo "✔ Diubah: $f"
+            fi
+          done <<< "$FILES"
+
+          echo "Total file diubah: $CHANGED"
+
+      - name: Commit & push kalau ada perubahan
+        run: |
+          if git diff --quiet; then
+            echo "Nggak ada perubahan, skip commit."
+            exit 0
+          fi
+          git add -A
+          git commit -m "chore: rename bitchord & laya -> Luvio (UI only, exclude README & sensitif)"
+          git push
