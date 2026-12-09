@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Release
 
 on:
   push:
@@ -6,20 +6,46 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (contoh: v1.0.0)'
+        description: 'Release tag (example: v1.2.1.11)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.2.1.11'
       changelog:
-        description: 'Changelog rilis'
+        description: 'Release changelog, separate each item with a semicolon'
         required: false
-        default: 'First build and release'
+        default: 'WARNING: This is an experimental build and may be unstable; Expanded version support; Bug fixes; Stability improvements; Improved AiSlist (antislop song) accuracy'
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  meta:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error::Invalid tag format: $TAG (example: v1.2.1.11)"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: meta
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: app
+            prefix: Luvio
+          - module: tv
+            prefix: LuvioTV
     steps:
       - uses: actions/checkout@v4
 
@@ -29,26 +55,171 @@ jobs:
           distribution: temurin
           cache: gradle
 
-      - name: Build APK
-        run: chmod +x gradlew && ./gradlew :app:assembleProdDebug
+      - name: Set up keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret KEYSTORE_BASE64 is not set, the release APK cannot be signed"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
 
-      - name: Cek ukuran APK
-        run: ls -lh app/build/outputs/apk/prod/debug/
+      - name: Build APK
+        run: chmod +x gradlew && ./gradlew :${{ matrix.module }}:assembleProdRelease
+
+      - name: Rename APK
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          PREFIX: ${{ matrix.prefix }}
+        run: |
+          mkdir dist
+          for f in ${{ matrix.module }}/build/outputs/apk/prod/release/*-release.apk; do
+            [ -f "$f" ] || continue
+            abi="${f##*/}"
+            abi="${abi#*-prod-}"
+            abi="${abi%-release.apk}"
+            if [ "$abi" = "universal" ]; then
+              cp "$f" "dist/$PREFIX-$VERSION-stable-universal.apk"
+            else
+              cp "$f" "dist/$PREFIX-$VERSION-stable_$abi.apk"
+            fi
+          done
+          if [ -z "$(ls dist)" ]; then
+            echo "::error::Release APK not found"
+            exit 1
+          fi
+
+      - name: Check APK size
+        run: ls -lh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ matrix.module }}
+          path: dist/*
+          if-no-files-found: error
+
+  desktop:
+    needs: meta
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows
+            ext: exe
+          - os: macos-latest
+            label: macos
+            ext: dmg
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm --dir web install --frozen-lockfile
+
+      - name: Build installer
+        env:
+          VITE_PARTY_SERVER_URL: ${{ vars.VITE_PARTY_SERVER_URL || 'https://bitchord-listen-together.onrender.com' }}
+          BITCHORD_ADDON_AUTH_URL: ${{ secrets.ADDON_AUTH_SERVER }}
+        run: pnpm --dir web/desktop dist
+
+      - name: Rename installer
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          LABEL: ${{ matrix.label }}
+          EXT: ${{ matrix.ext }}
+        run: |
+          mkdir dist
+          for f in web/desktop/release/*."$EXT"; do
+            [ -f "$f" ] || continue
+            name="$(basename "$f" ".$EXT")"
+            arch="${name##*-}"
+            cp "$f" "dist/Luvio-$VERSION-stable-$LABEL-$arch.$EXT"
+          done
+          if [ -z "$(ls dist)" ]; then
+            echo "::error::.$EXT installer not found"
+            exit 1
+          fi
+          ls -lh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.label }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [meta, android, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Compose release notes
+        env:
+          CHANGELOG: ${{ inputs.changelog }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          cl="${CHANGELOG:-WARNING: This is an experimental build and may be unstable; Expanded version support; Bug fixes; Stability improvements; Improved AiSlist (antislop song) accuracy}"
+          {
+            echo "## Changelog"
+            echo
+            IFS=';' read -ra items <<< "$cl"
+            for item in "${items[@]}"; do
+              item="$(echo "$item" | sed 's/^ *//; s/ *$//')"
+              if [ -n "$item" ]; then
+                echo "- $item"
+              fi
+            done
+            cat <<EOF
+
+          ## Download
+
+          | Platform | File |
+          |---|---|
+          | Android | \`Luvio-$VERSION-stable-universal.apk\` (works on all phones), or pick one for your architecture: \`_arm64-v8a\` (most modern phones), \`_armeabi-v7a\`, \`_x86_64\` |
+          | Android TV | \`LuvioTV-$VERSION-stable-universal.apk\`, or a per-architecture build as above |
+          | Windows | \`Luvio-$VERSION-stable-windows-x64.exe\` |
+          | macOS | \`Luvio-$VERSION-stable-macos-arm64.dmg\` (Apple Silicon), \`Luvio-$VERSION-stable-macos-x64.dmg\` (Intel) |
+
+          The Windows and macOS builds are not code-signed. Windows shows a SmartScreen warning on first launch (More info, then Run anyway). On macOS, right-click the app and choose Open the first time.
+
+          > Luvio is an unofficial project, a fork of [BitChord](https://github.com/kushagrasinghx/BitChord) (GPLv3). The Monochrome source is optional and uses an unofficial third-party server.
+          EOF
+          } > notes.md
 
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag || github.ref_name }}
-          name: Luvio ${{ inputs.tag || github.ref_name }}
-          body: |
-            ## Changelog
-
-            - ${{ inputs.changelog || 'First build and release' }}
-
-            ## Download
-
-            Pilih APK sesuai arsitektur HP kamu. Kebanyakan HP modern pakai `arm64-v8a`.
-
-            > Luvio adalah proyek tidak resmi, fork dari [BitChord](https://github.com/kushagrasinghx/BitChord) (GPLv3). Sumber Monochrome bersifat opsional dan memakai server pihak ketiga tidak resmi.
-          files: app/build/outputs/apk/prod/debug/*.apk
+          tag_name: ${{ needs.meta.outputs.tag }}
+          name: Luvio ${{ needs.meta.outputs.tag }}
+          body_path: notes.md
+          files: dist/*
           fail_on_unmatched_files: true
+          prerelease: false
+          make_latest: true
