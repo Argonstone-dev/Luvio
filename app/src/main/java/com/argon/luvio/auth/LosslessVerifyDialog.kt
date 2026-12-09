@@ -135,18 +135,3 @@ fun LosslessVerifyDialog(provider: LosslessProvider, onDone: () -> Unit) {
         }
     }
 }
-
-
-private const val WEBVIEW_VERSION_TOKEN = " Version/4.0"
-private const val FALLBACK_USER_AGENT =
-    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-
-/** Strip WebView markers so the captcha page treats us like a normal browser. */
-internal fun browserUserAgent(platformUserAgent: String?): String {
-    val stripped = platformUserAgent
-        ?.replace("; wv", "")
-        ?.replace(WEBVIEW_VERSION_TOKEN, "")
-        ?.replace("  ", " ")
-        ?.trim()
-    return stripped?.takeIf { it.contains("Chrome/") } ?: FALLBACK_USER_AGENT
-}

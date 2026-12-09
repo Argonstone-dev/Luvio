@@ -29,6 +29,7 @@ import okio.ByteString.Companion.encodeUtf8
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
@@ -367,6 +368,7 @@ class ZarzSession(val appVersion: String, private val userAgent: () -> String) {
         private fun hmac(key: String, message: String): String =
             message.encodeUtf8().hmacSha256(key.encodeUtf8()).base64Url().trimEnd('=')
 
+        @OptIn(ExperimentalUuidApi::class)
         private fun randomHex(bytes: Int): String =
             (Uuid.random().toHexString() + Uuid.random().toHexString()).take(bytes * 2)
     }
