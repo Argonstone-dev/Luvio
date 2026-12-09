@@ -98,6 +98,8 @@ Luvio would not exist without the work of others:
 - **BitChord X** by **angorgoc**: the BitChord fork that provides the Monochrome lossless source.
 - **Laya**: logo and icon artwork.
 - **Monochrome**: the third-party lossless source.
+- **zarzet** (Mornye): the [Mornye Extension](https://github.com/mornyeapp/Mornye-Extension).
+- **[Resonada](https://gitlab.com/resonada/resonada/-/releases/v2.0.2)**: the bit-perfect USB DAC extension and libusb.
 
 Third-party projects credited by upstream BitChord and inherited here:
 
