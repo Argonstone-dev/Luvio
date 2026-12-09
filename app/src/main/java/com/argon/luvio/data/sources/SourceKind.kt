@@ -137,6 +137,32 @@ enum class SourceKind(
         rank = 1,
     ),
 
+
+    /**
+     * Built-in Tidal via the Mornye/Zarz broker (ported from Laya). Off until
+     * enabled and verified on the sources screen.
+     */
+    TIDAL(
+        label = "Tidal",
+        detail = "Lossless FLAC from Tidal. Verifies each time it is turned on.",
+        labels = listOf("FLAC", "Lossless"),
+        needsServer = false,
+        canServeLossless = true,
+        worthPrefetching = true,
+        rank = 1,
+    ),
+
+    /** Built-in Qobuz; same broker and verification as [TIDAL]. */
+    QOBUZ(
+        label = "Qobuz",
+        detail = "Lossless and Hi-Res FLAC from Qobuz. Verifies each time it is turned on.",
+        labels = listOf("FLAC", "Lossless", "Hi-Res"),
+        needsServer = false,
+        canServeLossless = true,
+        worthPrefetching = true,
+        rank = 1,
+    ),
+
     JIOSAAVN(
         label = "JioSaavn",
         detail = "Optional JioSaavn streams up to 320kbps AAC/MP4. Catalogue matching can select the wrong song.",

@@ -40,6 +40,8 @@ import com.argon.luvio.data.scrobbling.ScrobbleRetry
 import com.argon.luvio.data.settings.AppSettings
 import com.argon.luvio.data.settings.SearchHistory
 import com.argon.luvio.data.sources.SourceRegistry
+import com.argon.luvio.data.sources.lossless.LosslessStore
+import com.argon.luvio.auth.EncryptedPrefs
 import com.argon.luvio.data.stats.ArtistFacts
 import com.argon.luvio.data.stats.ListeningStats
 import com.argon.luvio.download.Downloads
@@ -120,6 +122,17 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // threads racing to create it. Joined before onCreate returns, so
         // nothing that runs after startup can see any of them half open.
         val backgroundInit = thread(name = "startup-init") {
+
+            // Persist Zarz (Tidal/Qobuz) broker sessions in encrypted prefs.
+            run {
+                val store = EncryptedPrefs.open(this@BitChordApplication, "luvio_lossless", "luvio_lossless_plain")
+                LosslessStore.read = { key -> store.getString(key, null) }
+                LosslessStore.write = { key, value ->
+                    store.edit().apply {
+                        if (value == null) remove(key) else putString(key, value)
+                    }.apply()
+                }
+            }
             SourceRegistry.init(this)
             AndroidStreamHooks.initInnerTubeX(this)
             // Its own directory: canvas clips are looping video, not audio, and
