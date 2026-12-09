@@ -31,7 +31,7 @@ export type AddonHealth =
   /** Down for now; still used, and asked again next track. */
   | { kind: 'unreachable'; reason: string };
 
-const SETTINGS_KEY = 'bitchord:addons';
+const SETTINGS_KEY = 'Luvio:addons';
 
 interface AddonsState {
   loaded: boolean;
@@ -235,7 +235,7 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
   try {
     parsed = new URL(raw.trim());
   } catch {
-    throw new AddonRejected('That is not a web address BitChord can open');
+    throw new AddonRejected('That is not a web address Luvio can open');
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new AddonRejected('Addons are reached over HTTP(S)');
   const base = normalizeBase(raw);

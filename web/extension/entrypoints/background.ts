@@ -5,7 +5,7 @@ import {
   type BridgeEvent,
   type BridgeResponse,
   type Capability,
-} from '@bitchord/shared/bridge';
+} from '@Luvio/shared/bridge';
 import * as discord from '../lib/discord';
 import { createCookieWatcher, createDispatcher } from '../lib/dispatch';
 import { installRules } from '../lib/rules';
@@ -100,7 +100,7 @@ export default defineBackground(() => {
   // Dynamic rules persist, but are rewritten on every install and startup so
   // an update that changes them never leaves stale ones behind.
   const refreshRules = () =>
-    installRules(__SITE_ORIGINS__).catch((error: unknown) => console.error('BitChord: installing rules failed', error));
+    installRules(__SITE_ORIGINS__).catch((error: unknown) => console.error('Luvio: installing rules failed', error));
   browser.runtime.onInstalled.addListener(refreshRules);
   browser.runtime.onStartup.addListener(refreshRules);
 

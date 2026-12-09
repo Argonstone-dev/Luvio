@@ -184,7 +184,7 @@ class MonochromeGate(
         const val DEFAULT_HOST = "tracks.monochrome.st"
 
         /** Set on a refusal made here, so it can be told from the server's own. */
-        const val SYNTHETIC_HEADER = "X-BitChord-Circuit"
+        const val SYNTHETIC_HEADER = "X-Luvio-Circuit"
 
         /**
          * How much of a Monochrome file one ranged read asks for, and so the

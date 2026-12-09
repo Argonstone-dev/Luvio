@@ -44,10 +44,10 @@ interface UiState {
   revealVolume: () => void;
 }
 
-const BANNER_KEY = 'bitchord:install-banner-dismissed';
-const THEME_KEY = 'bitchord:theme';
-const FS_PANEL_KEY = 'bitchord:fs-panel';
-const FS_THEME_KEY = 'bitchord:fs-theme';
+const BANNER_KEY = 'Luvio:install-banner-dismissed';
+const THEME_KEY = 'Luvio:theme';
+const FS_PANEL_KEY = 'Luvio:fs-panel';
+const FS_THEME_KEY = 'Luvio:fs-theme';
 
 function readInitialFsPanel(): FullScreenPanel {
   const saved = localStorage.getItem(FS_PANEL_KEY);

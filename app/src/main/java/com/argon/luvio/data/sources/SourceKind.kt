@@ -139,7 +139,7 @@ enum class SourceKind(
 
 
     /**
-     * Built-in Tidal via the Mornye/Zarz broker (ported from Laya). Off until
+     * Built-in Tidal via the Mornye/Zarz broker (ported from Luvio). Off until
      * enabled and verified on the sources screen.
      */
     TIDAL(

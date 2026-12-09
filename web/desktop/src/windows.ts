@@ -78,7 +78,7 @@ export function openBrowserWindow(url: string, parent?: BrowserWindow | null): B
   const win = new BrowserWindow({
     width: 520,
     height: 760,
-    title: 'BitChord',
+    title: 'Luvio',
     autoHideMenuBar: true,
     ...(parent && !parent.isDestroyed() ? { parent } : {}),
     webPreferences: {

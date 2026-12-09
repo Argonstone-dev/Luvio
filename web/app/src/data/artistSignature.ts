@@ -51,7 +51,7 @@ export const useArtistSignatureSettings = create<{
           apiUrl: typeof patch.apiUrl === 'string' ? normalizeSignatureApiUrl(patch.apiUrl) : s.apiUrl,
         })),
     }),
-    { name: 'bitchord:signature', version: 1 },
+    { name: 'Luvio:signature', version: 1 },
   ),
 );
 

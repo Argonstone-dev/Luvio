@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 BitChord Project
+ * Copyright (C) 2026 Luvio Project
  *
  * Adapted from Mornye (https://github.com/mornyeapp/Mornye),
  * rust_backend/crates/mobile/src/usb_audio/transport.rs,
@@ -30,12 +30,12 @@
 
 #include "iso_packet_policy.h"
 
-using bitchord::usb::IsoPacketView;
-using bitchord::usb::packetCompleted;
-using bitchord::usb::packetMusicBytes;
-using bitchord::usb::packetShort;
-using bitchord::usb::packetUnsentLength;
-using bitchord::usb::packetUnsentOffset;
+using Luvio::usb::IsoPacketView;
+using Luvio::usb::packetCompleted;
+using Luvio::usb::packetMusicBytes;
+using Luvio::usb::packetShort;
+using Luvio::usb::packetUnsentLength;
+using Luvio::usb::packetUnsentOffset;
 
 #include <algorithm>
 #include <chrono>

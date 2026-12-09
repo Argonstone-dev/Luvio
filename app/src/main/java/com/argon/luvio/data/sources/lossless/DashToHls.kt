@@ -10,7 +10,7 @@ import kotlin.math.max
  * its own but reads an HLS playlist natively, which is the only reason Tidal lossless plays on iOS
  * at all: nothing about the audio bytes changes, only which document names them.
  *
- * The parsing is the same narrow approach [OfflineDash][com.music.laya.download.OfflineDash] (the
+ * The parsing is the same narrow approach [OfflineDash][com.music.Luvio.download.OfflineDash] (the
  * Android download path) already proved on these exact manifests: `SegmentTemplate` with
  * `$Number$` only, one period, the lossless (or else highest-bandwidth) representation kept.
  * Encrypted or multi-period manifests are refused rather than half-played — [convert] returns null

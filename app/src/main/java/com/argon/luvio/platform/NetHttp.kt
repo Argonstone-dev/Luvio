@@ -69,7 +69,7 @@ object NetHttp {
     }
 }
 
-/** IO dispatcher alias used by the lossless broker code ported from Laya. */
+/** IO dispatcher alias used by the lossless broker code ported from Luvio. */
 val ioDispatcher get() = Dispatchers.IO
 
 

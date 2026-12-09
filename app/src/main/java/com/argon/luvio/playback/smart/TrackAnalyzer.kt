@@ -224,7 +224,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     private fun discardsOf(key: String): Int = discarded[key] ?: 0
 
     private val executor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "bitchord-smart-analysis").apply {
+        Thread(runnable, "Luvio-smart-analysis").apply {
             isDaemon = true
             priority = Thread.NORM_PRIORITY
         }

@@ -137,7 +137,7 @@ set_property(TARGET bitchord_usb APPEND PROPERTY LINK_DEPENDS
 
 # Host/emulator native tests are opt-in so ordinary app builds do not grow a
 # second test executable. The policy header has no libusb dependency.
-option(BCHORD_BUILD_NATIVE_TESTS "Build BitChord native regression tests" OFF)
+option(BCHORD_BUILD_NATIVE_TESTS "Build Luvio native regression tests" OFF)
 if(BCHORD_BUILD_NATIVE_TESTS)
     enable_testing()
     add_executable(iso_packet_policy_test tests/iso_packet_policy_test.cpp)

@@ -12,7 +12,7 @@ const DEV_ORIGIN = 'http://localhost:5173';
  * this list, and it becomes externally_connectable (Chromium), the relay's
  * content-script matches (Firefox) and the DNR rules' initiatorDomains.
  *
- * bitchord.in and its pages.dev address always, and the dev server too except in a store build
+ * Luvio.in and its pages.dev address always, and the dev server too except in a store build
  * (BITCHORD_STORE_BUILD=1), so a published extension never answers a page on
  * localhost. BITCHORD_SITE_ORIGINS (comma-separated) replaces the list. The
  * first origin is the one the popup and homepage_url link to.

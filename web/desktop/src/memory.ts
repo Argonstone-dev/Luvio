@@ -42,6 +42,6 @@ function trimWorkingSets(): void {
   // By full path: a bare name is looked up in the working directory and PATH first.
   const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   execFile(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true }, (error) => {
-    if (error) console.warn('BitChord: trimming memory failed', error);
+    if (error) console.warn('Luvio: trimming memory failed', error);
   });
 }

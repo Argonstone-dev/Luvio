@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
 const { playbackFlush, playbackGet, playbackSaveNow, playbackSet } = await import('./playbackStore');
 
 beforeEach(() => {
-  musicDir = mkdtempSync(join(tmpdir(), 'bitchord-playback-'));
+  musicDir = mkdtempSync(join(tmpdir(), 'Luvio-playback-'));
 });
 
 afterEach(() => {
@@ -44,7 +44,7 @@ describe('playbackStore', () => {
 
     playbackFlush();
 
-    const file = join(musicDir, 'BitChord', 'config', 'playback.json');
+    const file = join(musicDir, 'Luvio', 'config', 'playback.json');
     const disk = JSON.parse(readFileSync(file, 'utf8'));
     expect(disk.track.videoId).toBe('dQw4w9WgXcQ');
     expect(disk.positionSec).toBe(74.5);
@@ -74,7 +74,7 @@ describe('playbackStore', () => {
       savedAt: 1700000001000,
     });
 
-    const file = join(musicDir, 'BitChord', 'config', 'playback.json');
+    const file = join(musicDir, 'Luvio', 'config', 'playback.json');
     const disk = JSON.parse(readFileSync(file, 'utf8'));
     expect(disk.accountId).toBe('0:own');
     expect(disk.positionSec).toBe(42);

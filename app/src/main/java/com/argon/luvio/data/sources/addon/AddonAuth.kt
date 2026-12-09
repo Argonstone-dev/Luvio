@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Proof, for the addons that ask for it, that a request comes from the genuine
- * BitChord app and not a fork, another app or a script.
+ * Luvio app and not a fork, another app or a script.
  *
  * The client name and User-Agent cannot do this: this app is open source, so
  * anything it sends can be copied. The one thing a copy cannot have is the
@@ -54,8 +54,8 @@ import java.util.concurrent.TimeUnit
  */
 object AddonAuth {
     const val TOKEN_HEADER = "X-BitChord-Token"
-    const val PROOF_HEADER = "X-BitChord-Proof"
-    private const val PROOF_CONTEXT = "bitchord-addon-proof/v1"
+    const val PROOF_HEADER = "X-Luvio-Proof"
+    private const val PROOF_CONTEXT = "Luvio-addon-proof/v1"
 
     private const val TAG = "Luvio"
     private const val KEYSTORE = "AndroidKeyStore"

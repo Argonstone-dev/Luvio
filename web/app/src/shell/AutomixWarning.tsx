@@ -3,7 +3,7 @@ import { useRememberedConfirm } from '@/components/ConfirmDialog';
 import { usePlayer } from '@/state/player';
 
 /** Set once the user ticks "Don't show this again". */
-const DISMISSED_KEY = 'bitchord:automix-memory-warning';
+const DISMISSED_KEY = 'Luvio:automix-memory-warning';
 
 /**
  * Turning Automix on, through a warning about its memory use until the user
@@ -23,7 +23,7 @@ export function useTurnOnAutomix(): { turnOn: () => void; dialog: ReactNode } {
       <>
         <p>
           Automix listens to each new song with on-device models to find its beats, key and vocals. While it does, for about a
-          minute each time a new song comes up, BitChord can use up to around 1 GB of memory.
+          minute each time a new song comes up, Luvio can use up to around 1 GB of memory.
         </p>
         <p>The rest of the time it uses no more than usual. On a computer with little memory free, other apps may slow down meanwhile.</p>
       </>

@@ -27,7 +27,7 @@ export function MobileTopBar() {
         }}
       >
         <LogoMark size={20} className="transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]" />
-        <span>BitChord</span>
+        <span>Luvio</span>
       </PrefetchLink>
       <span className="w-11" />
     </header>
