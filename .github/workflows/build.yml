@@ -12,7 +12,7 @@ on:
       changelog:
         description: 'Release changelog, separate each item with a semicolon'
         required: false
-        default: 'WARNING: This is an experimental build and may be unstable; Expanded version support; Bug fixes; Stability improvements; Improved AiSlist (antislop song) accuracy'
+        default: 'Added Tidal and Qobuz lossless sources; Added bit-perfect USB DAC output with libusb; Expanded version support; Bug fixes; Stability improvements; Improved AiSlist (antislop song) accuracy'
 
 permissions:
   contents: write
@@ -185,7 +185,7 @@ jobs:
           CHANGELOG: ${{ inputs.changelog }}
           VERSION: ${{ needs.meta.outputs.version }}
         run: |
-          cl="${CHANGELOG:-WARNING: This is an experimental build and may be unstable; Expanded version support; Bug fixes; Stability improvements; Improved AiSlist (antislop song) accuracy}"
+          cl="${CHANGELOG:-Added Tidal and Qobuz lossless sources; Added bit-perfect USB DAC output with libusb; Expanded version support; Bug fixes; Stability improvements; Improved AiSlist (antislop song) accuracy}"
           {
             echo "## Changelog"
             echo
@@ -207,6 +207,11 @@ jobs:
           | Windows | \`Luvio-$VERSION-stable-windows-x64.exe\` |
           | macOS | \`Luvio-$VERSION-stable-macos-arm64.dmg\` (Apple Silicon), \`Luvio-$VERSION-stable-macos-x64.dmg\` (Intel) |
 
+          ## Credits
+
+          - Thanks to zarzet (Mornye) for the extension: https://github.com/mornyeapp/Mornye-Extension
+          - Thanks to Resonada for the bit-perfect USB DAC extension and libusb: https://gitlab.com/resonada/resonada/-/releases/v2.0.2
+
           The Windows and macOS builds are not code-signed. Windows shows a SmartScreen warning on first launch (More info, then Run anyway). On macOS, right-click the app and choose Open the first time.
 
           > Luvio is an unofficial project, a fork of [BitChord](https://github.com/kushagrasinghx/BitChord) (GPLv3). The Monochrome source is optional and uses an unofficial third-party server.
@@ -217,6 +222,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: Luvio ${{ needs.meta.outputs.tag }}
           body_path: notes.md
           files: dist/*
