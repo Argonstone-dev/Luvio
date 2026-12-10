@@ -5,7 +5,7 @@ import { extname, join, normalize, relative, sep } from 'node:path';
 import { ensureAppFolders } from './appPaths';
 
 /**
- * Downloads land in the app's own folder (Music/BitChord/downloads). The page
+ * Downloads land in the app's own folder (Music/Luvio/downloads). The page
  * sends a name and the bytes; the name is cleaned here, never trusted as a path,
  * and only files inside that folder can be revealed.
  */

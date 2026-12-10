@@ -17,7 +17,7 @@ interface LyricsSettings {
   reset: () => void;
 }
 
-const KEY = 'bitchord:lyrics';
+const KEY = 'Luvio:lyrics';
 type Saved = Pick<LyricsSettings, 'order' | 'disabled' | 'preferSyllables'>;
 const OFFERED = new Set<string>(LYRICS_SOURCES.map((s) => s.id));
 

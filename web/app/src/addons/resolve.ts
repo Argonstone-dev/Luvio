@@ -80,7 +80,7 @@ function openable(source: AddonConfig, trackId: string, answer: AddonStream, url
     return null;
   }
   if (answer.isEncrypted) {
-    trackLog.w(`${name}: ${trackId} came back encrypted, which BitChord never asks for; passing`);
+    trackLog.w(`${name}: ${trackId} came back encrypted, which Luvio never asks for; passing`);
     return null;
   }
   const format = formatOf(answer, url);

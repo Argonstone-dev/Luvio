@@ -55,6 +55,17 @@ jobs:
           distribution: temurin
           cache: gradle
 
+      - name: Check version matches tag
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          for f in build.gradle.kts tv/build.gradle.kts; do
+            if ! grep -qF "\"$VERSION\"" "$f"; then
+              echo "::error::versionName in $f does not match tag v$VERSION"
+              exit 1
+            fi
+          done
+
       - name: Set up keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -173,6 +184,7 @@ jobs:
 
   release:
     needs: [meta, android, desktop]
+    if: ${{ !cancelled() && needs.meta.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -204,15 +216,23 @@ jobs:
           |---|---|
           | Android | \`Luvio-$VERSION-stable-universal.apk\` (works on all phones), or pick one for your architecture: \`_arm64-v8a\` (most modern phones), \`_armeabi-v7a\`, \`_x86_64\` |
           | Android TV | \`LuvioTV-$VERSION-stable-universal.apk\`, or a per-architecture build as above |
-          | Windows | \`Luvio-$VERSION-stable-windows-x64.exe\` |
-          | macOS | \`Luvio-$VERSION-stable-macos-arm64.dmg\` (Apple Silicon), \`Luvio-$VERSION-stable-macos-x64.dmg\` (Intel) |
-
+          EOF
+            for f in dist/*windows*.exe; do
+              if [ -f "$f" ]; then echo "| Windows | \`$(basename "$f")\` |"; fi
+            done
+            for f in dist/*macos*.dmg; do
+              if [ -f "$f" ]; then echo "| macOS | \`$(basename "$f")\` |"; fi
+            done
+            echo
+            if ls dist/*windows*.exe dist/*macos*.dmg 2>/dev/null | grep -q .; then
+              echo "The Windows and macOS builds are not code-signed. Windows shows a SmartScreen warning on first launch (More info, then Run anyway). On macOS, right-click the app and choose Open the first time."
+              echo
+            fi
+            cat <<EOF
           ## Credits
 
           - Thanks to zarzet (Mornye) for the extension: https://github.com/mornyeapp/Mornye-Extension
           - Thanks to Resonada for the bit-perfect USB DAC extension and libusb: https://gitlab.com/resonada/resonada/-/releases/v2.0.2
-
-          The Windows and macOS builds are not code-signed. Windows shows a SmartScreen warning on first launch (More info, then Run anyway). On macOS, right-click the app and choose Open the first time.
 
           > Luvio is an unofficial project, a fork of [BitChord](https://github.com/kushagrasinghx/BitChord) (GPLv3). The Monochrome source is optional and uses an unofficial third-party server.
           EOF

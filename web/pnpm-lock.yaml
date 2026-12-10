@@ -168,7 +168,7 @@ importers:
 
   app:
     dependencies:
-      '@bitchord/shared':
+      '@Luvio/shared':
         specifier: workspace:*
         version: link:../shared
       '@tanstack/react-query':
@@ -259,7 +259,7 @@ importers:
 
   desktop:
     devDependencies:
-      '@bitchord/shared':
+      '@Luvio/shared':
         specifier: workspace:*
         version: link:../shared
       '@resvg/resvg-js':
@@ -286,7 +286,7 @@ importers:
 
   extension:
     dependencies:
-      '@bitchord/shared':
+      '@Luvio/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:

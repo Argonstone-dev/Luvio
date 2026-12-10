@@ -1,6 +1,6 @@
 # YouTube Music sign-in (phase 5)
 
-Prompt §5.3. There's no login screen: BitChord uses the YouTube session the browser already has, through the extension. The cookies and the signature never reach the page; it only gets names, pictures and InnerTube responses.
+Prompt §5.3. There's no login screen: Luvio uses the YouTube session the browser already has, through the extension. The cookies and the signature never reach the page; it only gets names, pictures and InnerTube responses.
 
 ## How a signed-in request travels
 
@@ -19,12 +19,12 @@ Prompt §5.3. There's no login screen: BitChord uses the YouTube session the bro
 - **Channels:** `account/accounts_list` for each live login gives its own channel and its brand channels (`pageId` from the item's tokens). If that call fails, the login's own channel stands in.
 - **Default:** the login YouTube Music's own page uses: `SESSION_INDEX` from the music.youtube.com HTML (4 for the user, not 0). Within it, the channel YouTube has selected (`isSelected`). The user's choice is stored in `storage.local` (`yt.prefs`).
 - **Caching:** the list is cached for 10 minutes. A change to a session cookie (SAPISID, SID and their `__Secure-` forms; not SIDCC, which rotates constantly) clears it, re-reads, and pushes the new state.
-- **Disconnect** (sidebar account menu, or the popup) stops BitChord using the session. The user stays signed in to Google.
+- **Disconnect** (sidebar account menu, or the popup) stops Luvio using the session. The user stays signed in to Google.
 
 ## Pushes
 
 `Bridge.subscribe`:
-- On Chromium the page opens an `externally_connectable` port (`bitchord-events`).
+- On Chromium the page opens an `externally_connectable` port (`Luvio-events`).
 - On Firefox the relay content script holds the port and forwards each event with `postMessage`.
 
 An MV3 worker drops its ports when it sleeps, so ports reconnect only while the page is visible. The page also re-reads the state when the tab regains focus.

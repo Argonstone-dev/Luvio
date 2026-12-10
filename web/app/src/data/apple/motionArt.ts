@@ -68,7 +68,7 @@ export const useAppleSettings = create<{
       setMotionQuality: (motionQuality) => set({ motionQuality }),
       hydrate: (patch) => set((state) => ({ ...state, ...patch })),
     }),
-    { name: 'bitchord:apple', version: 1 },
+    { name: 'Luvio:apple', version: 1 },
   ),
 );
 

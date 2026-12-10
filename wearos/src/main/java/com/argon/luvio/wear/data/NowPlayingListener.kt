@@ -21,7 +21,7 @@ import com.argon.luvio.wear.WearActivity
 import com.argon.luvio.wear.WearProtocol as P
 
 /**
- * Puts BitChord's own icon on the watch face while the phone plays.
+ * Puts Luvio's own icon on the watch face while the phone plays.
  *
  * The icon Wear OS shows by itself for phone playback belongs to the system's
  * media controller and opens that, whatever app is playing. An Ongoing Activity

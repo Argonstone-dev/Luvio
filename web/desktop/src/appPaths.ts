@@ -7,7 +7,7 @@ export const DEV = process.argv.includes('--dev');
 
 /** The app's own folder in the user's Music directory. */
 export function appRoot(): string {
-  return join(app.getPath('music'), DEV ? 'BitChord-Dev' : 'BitChord');
+  return join(app.getPath('music'), DEV ? 'Luvio-Dev' : 'Luvio');
 }
 
 /** The subfolders created inside it on first run. */

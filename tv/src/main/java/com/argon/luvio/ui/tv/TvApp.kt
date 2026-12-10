@@ -654,7 +654,7 @@ private fun TvAvatarButton(
     }
 }
 
-/** The BitChord mark, for the few places that show the app itself. */
+/** The Luvio mark, for the few places that show the app itself. */
 @Composable
 fun TvAppMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 96.dp) {
     Box(

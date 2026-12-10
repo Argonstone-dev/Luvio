@@ -27,7 +27,7 @@
       ${Break}
     ${EndIf}
     StrCpy $2 $0
-    DetailPrint "Removing the previous BitChord desktop app ($0)"
+    DetailPrint "Removing the previous Luvio desktop app ($0)"
     ${If} ${Silent}
       ExecWait '"$SYSDIR\msiexec.exe" /x $0 /qn /norestart'
     ${Else}
@@ -42,7 +42,7 @@
 ; A section declared here comes before electron-builder's own "install" section, so it
 ; runs once the user has chosen to install and before any file is written. That
 ; order matters if this app is installed into the old app's folder
-; (%LOCALAPPDATA%\BitChord): the old uninstall deletes that whole folder.
+; (%LOCALAPPDATA%\Luvio): the old uninstall deletes that whole folder.
 !ifndef BUILD_UNINSTALLER
   !include LogicLib.nsh
   Section "-removeOldDesktopApp"

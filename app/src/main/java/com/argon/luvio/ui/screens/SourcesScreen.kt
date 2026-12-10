@@ -78,6 +78,9 @@ import com.argon.luvio.data.sources.SourceConfig
 import com.argon.luvio.data.sources.SourceHealth
 import com.argon.luvio.data.sources.SourceKind
 import com.argon.luvio.data.sources.SourceRegistry
+import com.argon.luvio.data.sources.LosslessSource
+import com.argon.luvio.data.sources.lossless.LosslessProvider
+import com.argon.luvio.auth.LosslessVerifyDialog
 import com.argon.luvio.ui.components.AddonEditorAlert
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
@@ -141,6 +144,8 @@ fun SourcesScreen(
 
     /** Last known reachability per source, filled in as the probes come back. */
     val health = remember { mutableStateMapOf<String, SourceHealth>() }
+    /** When set, the Tidal/Qobuz captcha dialog is open for this config. */
+    var pendingLosslessVerify by remember { mutableStateOf<SourceConfig?>(null) }
     val losslessOutput by LosslessOutput.state.collectAsStateWithLifecycle()
 
     // Every source that has a server to reach is probed, so an addon gets a
@@ -258,6 +263,11 @@ fun SourcesScreen(
                             ({ enabled ->
                                 if (config.kind == SourceKind.JIOSAAVN && enabled && !config.enabled) {
                                     onConfirmJioSaavn()
+                                } else if ((config.kind == SourceKind.TIDAL || config.kind == SourceKind.QOBUZ) && enabled && !config.enabled) {
+                                    pendingLosslessVerify = config
+                                } else if ((config.kind == SourceKind.TIDAL || config.kind == SourceKind.QOBUZ) && !enabled) {
+                                    LosslessSource.toggled(false, LosslessSource.providerFor(config.kind))
+                                    SourceRegistry.setEnabled(config.id, false)
                                 } else {
                                     SourceRegistry.setEnabled(config.id, enabled)
                                 }
@@ -377,7 +387,22 @@ fun SourcesScreen(
         Spacer(Modifier.height(32.dp))
     }
 
+    pendingLosslessVerify?.let { config ->
+        val provider = LosslessSource.providerFor(config.kind)
+        LosslessVerifyDialog(
+            provider = provider,
+            onDone = {
+                val ok = provider.session.verified.value
+                if (ok) {
+                    SourceRegistry.setEnabled(config.id, true)
+                }
+                pendingLosslessVerify = null
+            },
+        )
+    }
+
 }
+
 
 
 /**
@@ -807,6 +832,7 @@ private fun SourceRow(
                 SourceKind.ADDON -> SfIcons.Extension
                 SourceKind.CUSTOM_MODULE -> SfIcons.Extension
                 SourceKind.MODULE -> SfIcons.Extension
+                SourceKind.TIDAL, SourceKind.QOBUZ -> SfIcons.GraphicEq
                 SourceKind.MONOCHROME -> SfIcons.GraphicEq
                 SourceKind.JIOSAAVN -> SfIcons.GraphicEq // or some other icon
                 SourceKind.YOUTUBE -> SfIcons.PlayCircle

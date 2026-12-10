@@ -9,10 +9,10 @@ const val ACTION_QUEUE_REMOVE_ENTRIES_WITH_UNDO = "com.argon.luvio.action.QUEUE_
 const val ACTION_QUEUE_CLEAR_WITH_UNDO = "com.argon.luvio.action.QUEUE_CLEAR_WITH_UNDO"
 const val ACTION_QUEUE_UNDO = "com.argon.luvio.action.QUEUE_UNDO"
 const val EXTRA_QUEUE_UNDO_TOKEN = "bitchord.queueUndo.token"
-const val EXTRA_QUEUE_BULK_MEDIA_IDS = "bitchord.queueBulk.mediaIds"
-const val EXTRA_QUEUE_BULK_ENTRY_IDS = "bitchord.queueBulk.entryIds"
-const val EXTRA_QUEUE_BULK_ENTRY_ID_PRESENT = "bitchord.queueBulk.entryIdPresent"
-const val EXTRA_QUEUE_BULK_OCCURRENCES = "bitchord.queueBulk.occurrences"
+const val EXTRA_QUEUE_BULK_MEDIA_IDS = "Luvio.queueBulk.mediaIds"
+const val EXTRA_QUEUE_BULK_ENTRY_IDS = "Luvio.queueBulk.entryIds"
+const val EXTRA_QUEUE_BULK_ENTRY_ID_PRESENT = "Luvio.queueBulk.entryIdPresent"
+const val EXTRA_QUEUE_BULK_OCCURRENCES = "Luvio.queueBulk.occurrences"
 
 /** Process-local, latest-only UI feedback; never persisted or sent to a party. */
 data class QueueUndoNotice(val token: String, val message: String)

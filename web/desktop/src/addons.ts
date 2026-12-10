@@ -11,7 +11,7 @@ import {
   type BridgeErrorCode,
   type BridgeRequest,
   type BridgeResponse,
-} from '@bitchord/shared/bridge';
+} from '@Luvio/shared/bridge';
 
 /**
  * Addons on the desktop app (AddonClient.kt and AddonAuth.kt on Android).
@@ -24,7 +24,7 @@ import {
  * - **Credentials stay here.** Addon auth's token and its key never reach the
  *   page, as the extension keeps cookies (bridge protocol).
  * - **Media hosts refuse an Origin.** Tidal's CDN answers 403 to any request
- *   carrying one, so audio is fetched through `bitchord-media://`, below.
+ *   carrying one, so audio is fetched through `Luvio-media://`, below.
  */
 
 // ---- Auth service ----------------------------------------------------------------
@@ -39,9 +39,9 @@ declare const __ADDON_AUTH_URL__: string;
 const AUTH_URL = (process.env.BITCHORD_ADDON_AUTH_URL || __ADDON_AUTH_URL__).trim().replace(/\/+$/, '');
 
 const TOKEN_HEADER = 'X-BitChord-Token';
-const PROOF_HEADER = 'X-BitChord-Proof';
-const PROOF_CONTEXT = 'bitchord-addon-proof/v1';
-const DESKTOP_CONTEXT = 'bitchord-desktop-attest/v1';
+const PROOF_HEADER = 'X-Luvio-Proof';
+const PROOF_CONTEXT = 'Luvio-addon-proof/v1';
+const DESKTOP_CONTEXT = 'Luvio-desktop-attest/v1';
 
 /** Refreshed this long before expiry, so a request never carries a token about to lapse. */
 const REFRESH_BEFORE_MS = 5 * 60_000;
@@ -116,7 +116,7 @@ function unseal(value: Sealed | undefined): string | null {
 }
 
 let stored: Stored | null = null;
-const storeFile = () => join(app.getPath('userData'), 'bitchord-addons.json');
+const storeFile = () => join(app.getPath('userData'), 'Luvio-addons.json');
 
 function readStore(): Stored {
   if (stored) return stored;
@@ -195,7 +195,7 @@ async function currentSession(rejectedToken: string | null): Promise<Session> {
         } else {
           console.warn('BitChord: addon auth: the verification service didn’t answer', error);
           refusal = {
-            message: 'Couldn’t reach BitChord’s addon verification service',
+            message: 'Couldn’t reach Luvio’s addon verification service',
             untilMs: Date.now() + TRANSIENT_BACKOFF_MS,
             transient: true,
           };
@@ -236,10 +236,10 @@ async function service(path: string, init?: RequestInit): Promise<unknown> {
     // Not JSON: the status says enough.
   }
   if (response.status === 404) {
-    throw new AttestRefused('BitChord’s addon verification service doesn’t support the desktop app yet');
+    throw new AttestRefused('Luvio’s addon verification service doesn’t support the desktop app yet');
   }
   throw new AttestRefused(
-    `BitChord couldn’t verify this computer: ${error.message || `HTTP ${response.status}`}`,
+    `Luvio couldn’t verify this computer: ${error.message || `HTTP ${response.status}`}`,
     error.error === 'outdated_app' ? TRANSIENT_BACKOFF_MS : REFUSED_BACKOFF_MS,
   );
 }
@@ -312,8 +312,8 @@ async function authHeaders(url: URL, rejectedToken: string | null): Promise<Reco
 
 function rejectionMessage(code: string | null): string {
   if (code === 'stale_proof') return 'This addon rejected the request because its clock, or this computer’s, is wrong';
-  if (code === 'unavailable') return 'This addon couldn’t check BitChord’s verification right now';
-  return `This addon didn’t accept BitChord’s verification${code ? ` (${code})` : ''}`;
+  if (code === 'unavailable') return 'This addon couldn’t check Luvio’s verification right now';
+  return `This addon didn’t accept Luvio’s verification${code ? ` (${code})` : ''}`;
 }
 
 function authState(): AddonAuthState {
@@ -327,7 +327,7 @@ function authState(): AddonAuthState {
 
 // ---- Addon requests --------------------------------------------------------------
 
-const USER_AGENT = () => `BitChord/v${app.getVersion()} (desktop; ${process.platform})`;
+const USER_AGENT = () => `Luvio/v${app.getVersion()} (desktop; ${process.platform})`;
 
 /**
  * One addon GET. A `401` carrying `WWW-Authenticate: BitChord` is the addon
@@ -369,7 +369,7 @@ async function addonFetch(params: AddonFetchParams): Promise<AddonFetchResult> {
       throw new AddonError(timedOut ? 'The addon didn’t answer in time' : `Couldn’t reach the addon: ${String(error)}`, 'network');
     }
     const challenge = response.status === 401 ? response.headers.get('www-authenticate') : null;
-    if (challenge && /^\s*BitChord/i.test(challenge)) {
+    if (challenge && /^\s*Luvio/i.test(challenge)) {
       const code = /error="([^"]*)"/.exec(challenge)?.[1] ?? null;
       await response.body?.cancel().catch(() => {});
       if (authRetries >= 2) throw new AddonError(rejectionMessage(code), 'unauthenticated');
@@ -424,7 +424,7 @@ export async function handleAddonRequest(request: BridgeRequest): Promise<Bridge
   }
 }
 
-// ---- Addon audio: bitchord-media:// ---------------------------------------------------
+// ---- Addon audio: Luvio-media:// ---------------------------------------------------
 
 /**
  * `bitchord-media://host/path?query` is `https://host/path?query`, fetched by
@@ -434,7 +434,7 @@ export async function handleAddonRequest(request: BridgeRequest): Promise<Bridge
  * URL keeps the original's shape, so a DASH manifest's relative segment URLs
  * resolve to the same scheme.
  */
-export const MEDIA_SCHEME = 'bitchord-media';
+export const MEDIA_SCHEME = 'Luvio-media';
 
 export const mediaScheme: CustomScheme = {
   scheme: MEDIA_SCHEME,
@@ -479,7 +479,7 @@ export function serveAddonMedia(pageOrigin: string): void {
       for (const [key, value] of Object.entries(cors)) out.set(key, value);
       return new Response(request.method === 'HEAD' ? null : upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: out });
     } catch (error) {
-      console.warn(`BitChord: addon media fetch failed for ${source.host}`, error);
+      console.warn(`Luvio: addon media fetch failed for ${source.host}`, error);
       return new Response(null, { status: 502, headers: cors });
     }
   });

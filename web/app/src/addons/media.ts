@@ -7,7 +7,7 @@ import { config } from '@/config';
  * answers 403 to any request that carries one, and a reply without CORS
  * headers would be silent inside Web Audio. Everything else is left alone.
  */
-export const MEDIA_SCHEME = 'bitchord-media';
+export const MEDIA_SCHEME = 'Luvio-media';
 
 export function proxied(url: string): string {
   if (!config.desktop || !url.startsWith('https://')) return url;
