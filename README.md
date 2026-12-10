@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="Logo.png" width="160" alt="Luvio">
+<img src="logo.svg" width="160" alt="Luvio">
 
 # Luvio
 
