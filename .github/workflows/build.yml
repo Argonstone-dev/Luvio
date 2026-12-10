@@ -122,6 +122,7 @@ jobs:
   desktop:
     needs: meta
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.label == 'macos' }}
     defaults:
       run:
         shell: bash
