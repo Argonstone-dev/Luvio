@@ -130,6 +130,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.argon.luvio.auth.DiscordLoginScreen
+import com.argon.luvio.auth.MonochromeVerifyDialog
 import com.argon.luvio.auth.SpotifyLoginScreen
 import com.argon.luvio.auth.WebSessionMode
 import com.argon.luvio.auth.YtMusicLoginScreen
@@ -288,6 +289,7 @@ import com.argon.luvio.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.argon.luvio.ui.components.isGlassSupported
 import com.argon.luvio.data.sources.SourceConfig
 import com.argon.luvio.data.sources.SourceKind
+import com.argon.luvio.data.sources.MonochromeSession
 import com.argon.luvio.data.sources.SourceRegistry
 import com.argon.luvio.ui.components.ChoiceAlert
 import com.argon.luvio.ui.components.ListenBrainzTokenAlert
@@ -494,6 +496,7 @@ class MainActivity : AppCompatActivity() {
                         appBackdrop = appBackdrop,
                     )
                 }
+                MonochromeVerificationHost()
                 }
             }
         }
@@ -555,6 +558,33 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+    }
+}
+
+@Composable
+private fun MonochromeVerificationHost() {
+    val request by MonochromeSession.pending.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    request?.let { active ->
+        MonochromeVerifyDialog(
+            requestId = active.id,
+            onToken = { token ->
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        MonochromeSession.complete(active.id, token)
+                    }
+                    if (result.isFailure) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.monochrome_verify_failed),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+            },
+            onDismiss = { MonochromeSession.cancel(active.id) },
+        )
     }
 }
 

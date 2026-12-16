@@ -40,6 +40,7 @@ import com.argon.luvio.data.scrobbling.ScrobbleRetry
 import com.argon.luvio.data.settings.AppSettings
 import com.argon.luvio.data.settings.SearchHistory
 import com.argon.luvio.data.sources.SourceRegistry
+import com.argon.luvio.data.sources.MonochromeSession
 import com.argon.luvio.data.sources.lossless.LosslessStore
 import com.argon.luvio.auth.EncryptedPrefs
 import com.argon.luvio.data.stats.ArtistFacts
@@ -134,6 +135,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                 }
             }
             SourceRegistry.init(this)
+            MonochromeSession.init(this@BitChordApplication)
             AndroidStreamHooks.initInnerTubeX(this)
             // Its own directory: canvas clips are looping video, not audio, and
             // belong in a cache AudioCache's own limit and eviction policy were

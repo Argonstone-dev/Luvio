@@ -129,7 +129,7 @@ enum class SourceKind(
 
     MONOCHROME(
         label = "Monochrome",
-        detail = "Lossless FLAC from Monochrome's track streamer. Unofficial third-party server.",
+        detail = "Lossless FLAC from Monochrome's Conductor API. Tap the row to verify the connection.",
         labels = listOf("Lossless", "FLAC"),
         needsServer = false,
         canServeLossless = true,
