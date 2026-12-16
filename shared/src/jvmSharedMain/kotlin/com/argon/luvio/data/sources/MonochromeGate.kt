@@ -15,15 +15,13 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * ### What it is protecting against
  *
- * `/track` turns callers away with a 429 in episodes of about a minute that
- * have nothing to do with how often they ask. Measured in October 2026: forty
- * requests a minute, six in parallel and 127 MB of whole files all went
- * through, while one request every twenty seconds and nothing else was
- * refused for a minute straight. No `Retry-After`, no rate-limit headers, a
- * body of `oooooooooooooooooof beep boop`. Pacing can't avoid that, so this
- * doesn't try: it makes a refusal cheap. Once the server says no, nobody asks
- * again until it has had time to recover, and what wanted the file falls back
- * to the next source at once instead of retrying into the episode.
+ * Monochrome's audio endpoints turn callers away with a 429 in episodes of
+ * about a minute that have nothing to do with how often they ask. Measured in
+ * October 2026 on the legacy `/track` endpoint: forty requests a minute, six
+ * in parallel and 127 MB of whole files all went through, while one request
+ * every twenty seconds and nothing else was refused for a minute straight.
+ * Pacing can't avoid that, so this makes a refusal cheap: once the server says
+ * no, nobody asks again until it has had time to recover.
  *
  * ### Why an interceptor
  *
@@ -53,7 +51,10 @@ class MonochromeGate(
     private val now: () -> Long = { com.argon.luvio.data.MonotonicClock.nowMs() },
 ) : Interceptor {
 
-    private val hosts: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply { add(DEFAULT_HOST) }
+    private val hosts: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply {
+        add(DEFAULT_HOST)
+        add("tracks.monochrome.st")
+    }
 
     private var openUntilMs = 0L
 
@@ -76,8 +77,10 @@ class MonochromeGate(
     /** Whether [host] is one this gates, whatever the path. For code that is handed a host rather than a request. */
     fun watches(host: String): Boolean = host in hosts
 
-    /** Whether [url] is one of the files this gates. The search is limited apart and never was refused. */
-    fun gates(url: HttpUrl): Boolean = url.host in hosts && url.encodedPath.startsWith("/track/")
+    /** Whether [url] is a legacy track or a Conductor audio file; catalogue requests aren't gated. */
+    fun gates(url: HttpUrl): Boolean =
+        (url.host in hosts && url.encodedPath.startsWith("/track/")) ||
+            (url.host.endsWith(".monochrome.st") && url.encodedPath.startsWith("/a/"))
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -181,7 +184,7 @@ class MonochromeGate(
         /** The one every request goes through; installed in [Http.client][com.argon.luvio.data.Http]. */
         val shared = MonochromeGate()
 
-        const val DEFAULT_HOST = "tracks.monochrome.st"
+        const val DEFAULT_HOST = "conductor.monochrome.st"
 
         /** Set on a refusal made here, so it can be told from the server's own. */
         const val SYNTHETIC_HEADER = "X-Luvio-Circuit"

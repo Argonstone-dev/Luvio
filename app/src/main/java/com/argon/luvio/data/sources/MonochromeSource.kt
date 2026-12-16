@@ -14,9 +14,15 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.Collections
 import java.util.Locale
@@ -25,12 +31,14 @@ import java.util.concurrent.TimeUnit
 private const val TAG = "Luvio"
 
 /**
- * Lossless FLAC from Monochrome's track streamer.
+ * Lossless FLAC from Monochrome's Conductor v2 API.
  *
- * Two endpoints, both plain HTTP with no account: `/search/tracks` answers a
- * title-and-artist query with the catalogue's rows, and `/track/{id}` serves
- * the recording as one file with byte ranges. [SourceResolver] matches the rows
- * against the track being played and opens the best one here.
+ * `/catalog/search/tracks` answers a title-and-artist query, and `/v2/play/{id}`
+ * returns a short-lived audio URL. Some Monochrome hosts require a Turnstile
+ * session, obtained in the app's WebView and exchanged at `/session`.
+ *
+ * The Conductor v2 flow is adapted from Mochy Music
+ * (https://github.com/realidkroo/Mochy-Music), GPL-3.0.
  *
  * The one thing that can't be taken on trust is the format. Measured against
  * the live server in October 2026, seven of eight tracks came back as FLAC and
@@ -73,14 +81,14 @@ class MonochromeSource(
     private val searches = SharedCalls<List<MonochromeRow>>(SEARCH_TTL_MS, calls, log = ::logReuse)
 
     /**
-     * What a track id's file turned out to be, kept so a seek or a second look
-     * doesn't read its header again. A failure to ask is not kept, see
-     * [SharedCalls.get]; a miss (not FLAC) is, but only briefly, because the
-     * same endpoint was measured answering AAC for a file it served as FLAC a
-     * minute later, and a day of believing it would pin the track to lossy.
+     * The checked FLAC header and its short-lived signed URL, shared across
+     * simultaneous opens. The URL cache stays shorter than the server's link
+     * lifetime; misses are remembered briefly because the same track can be
+     * served in a different format later.
      */
     private val probes = SharedCalls<Probe?>(
-        ttlMs = PROBE_TTL_MS,
+        // /v2/play returns signed URLs that expire, unlike the old stable /track/{id} URL.
+        ttlMs = STREAM_URL_TTL_MS,
         scope = calls,
         log = ::logReuse,
         isMiss = { it == null },
@@ -135,7 +143,7 @@ class MonochromeSource(
         if (query.isBlank()) return emptyList()
         val url = searchUrl(query, SEARCH_LIMIT) ?: return emptyList()
         // A search for a song the listener is skipping past is not made at all.
-                val rows = searches.get(
+        val rows = searches.get(
             key = url,
             describe = { "▶ Monochrome search \"$query\"" },
         ) {
@@ -162,7 +170,7 @@ class MonochromeSource(
             TrackLog.w(TAG, "Monochrome: refusing malformed track id '$trackId'")
             return null
         }
-                val probe = probes.get(
+        val probe = probes.get(
             key = trackId,
             describe = { "▶ Monochrome probe $trackId" },
         ) {
@@ -193,8 +201,14 @@ class MonochromeSource(
             // response at about thirty seconds — measured on two whole files
             // that stopped at 30.4 s and 30.9 s — so the player's one long
             // open-ended read was being dropped mid-song.
-            url = "${trackUrl(trackId)}?mime=audio/flac" + probe.totalBytes?.let { "&clen=$it" }.orEmpty(),
+            url = probe.url.toHttpUrlOrNull()?.newBuilder()
+                ?.addQueryParameter("mime", "audio/flac")
+                ?.apply { probe.totalBytes?.let { addQueryParameter("clen", it.toString()) } }
+                ?.build()
+                ?.toString()
+                ?: probe.url,
             format = format,
+            headers = mapOf("User-Agent" to USER_AGENT),
         )
     }
 
@@ -229,60 +243,215 @@ class MonochromeSource(
      * track rather than about the server.
      */
     private fun probeOnce(trackId: String): Probe? {
-        val request = Request.Builder()
-            .url(trackUrl(trackId))
-            .header("User-Agent", USER_AGENT)
-            .header("Range", "bytes=0-${HEAD_BYTES - 1}")
-            .build()
-        probeClient.newCall(request).execute().use { response ->
-            if (response.code == 404) return null
-            if (response.code == 429) throw Throttled()
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            // A server that ignores the range answers 200 with the whole file;
-            // only its first bytes are read either way.
-            val source = response.body.source()
-            source.request(HEAD_BYTES.toLong())
-            val head = source.buffer.readByteArray(minOf(HEAD_BYTES.toLong(), source.buffer.size))
-            if (!isFlac(head)) {
-                TrackLog.w(TAG, "Monochrome: $trackId isn't FLAC (${response.header("Content-Type")}); passing")
+        val needsSession = requiresSession()
+        var heldSession = if (needsSession) {
+            MonochromeSession.acquire(force = false)
+                ?: throw IOException("Monochrome verification was cancelled or failed")
+        } else {
+            null
+        }
+        var renewed = false
+        var failedRid: String? = null
+        var attempts = 0
+        while (attempts < MAX_PLAY_ATTEMPTS) {
+            val url = playUrl(trackId, heldSession?.value, failedRid)
+                ?: throw IOException("Not a URL Monochrome can be asked at")
+            val play = executeJson(url)
+            if (play.code == 401 && needsSession && !renewed) {
+                play.close()
+                renewed = true
+                heldSession = MonochromeSession.acquire(force = true)
+                    ?: throw IOException("Monochrome verification was cancelled or failed")
+                continue
+            }
+            if (play.code == 429) {
+                play.close()
+                throw Throttled()
+            }
+            if (play.code == 404) {
+                play.close()
                 return null
             }
-            return Probe(
-                info = flacInfo(head),
-                totalBytes = totalBytes(response.code, response.header("Content-Range"), response.header("Content-Length")),
-            )
+            if (!play.isSuccessful) {
+                val code = play.code
+                play.close()
+                throw IOException("HTTP $code")
+            }
+
+            val result = play.use { parsePlayResponse(it.body.string()) }
+                ?: throw IOException("Monochrome returned an invalid play response")
+            val startedAtNs = System.nanoTime()
+            val audio = try {
+                probeAudio(result.url)
+            } catch (e: IOException) {
+                reportPlay(result.rid, ok = false, elapsedMs(startedAtNs), lossless = false)
+                if (result.rid == null) throw e
+                failedRid = result.rid
+                attempts++
+                continue
+            }
+            val audioFailure: IOException?
+            val probe: Probe?
+            try {
+                probe = audio.use {
+                    val elapsed = elapsedMs(startedAtNs)
+                    if (it.code == 429) {
+                        reportPlay(result.rid, ok = false, elapsed, lossless = false)
+                        throw Throttled()
+                    }
+                    val source = it.body.source()
+                    source.request(HEAD_BYTES.toLong())
+                    val head = source.buffer.readByteArray(minOf(HEAD_BYTES.toLong(), source.buffer.size))
+                    if (it.isSuccessful && isFlac(head)) {
+                        reportPlay(result.rid, ok = true, elapsed, lossless = true)
+                        Probe(
+                            url = result.url,
+                            info = flacInfo(head),
+                            totalBytes = totalBytes(it.code, it.header("Content-Range"), it.header("Content-Length")),
+                        )
+                    } else {
+                        reportPlay(result.rid, ok = false, elapsed, lossless = false)
+                        if (it.isSuccessful) {
+                            TrackLog.w(TAG, "Monochrome: $trackId isn't FLAC (${it.header("Content-Type")}); trying another node")
+                        }
+                        null
+                    }
+                }
+                audioFailure = null
+            } catch (e: Throttled) {
+                throw e
+            } catch (e: IOException) {
+                reportPlay(result.rid, ok = false, elapsedMs(startedAtNs), lossless = false)
+                probe = null
+                audioFailure = e
+            }
+            if (probe != null) return probe
+            if (audioFailure != null && result.rid == null) throw audioFailure
+            val rid = result.rid ?: return null
+            failedRid = rid
+            attempts++
         }
+        return null
     }
 
     /** What the head of a FLAC said: its STREAMINFO, and the whole file's size. */
-    private class Probe(val info: FlacInfo?, val totalBytes: Long?)
+    private class Probe(val url: String, val info: FlacInfo?, val totalBytes: Long?)
 
     private fun fetchJson(url: String?): String {
         requireNotNull(url) { "Not a URL Monochrome can be asked at" }
-        val request = Request.Builder()
-            .url(url)
-            .header("Accept", "application/json")
-            .header("User-Agent", USER_AGENT)
-            .build()
-        searchClient.newCall(request).execute().use { response ->
-            if (response.code == 429) throw IOException("HTTP 429")
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+        val cached = MonochromeSession.cached()?.value
+            ?.takeIf(String::isNotEmpty)
+            ?.takeIf { requiresSession() }
+        var response = executeJson(if (cached == null) url else withSession(url, cached))
+        if (response.code == 401 && requiresSession()) {
+            response.close()
+            val fresh = MonochromeSession.acquire(force = true)
+                ?: throw IOException("Monochrome verification was cancelled or failed")
+            response = executeJson(withSession(url, fresh.value))
+        }
+        response.use {
+            if (it.code == 429) throw Throttled()
+            if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
             // Bounded: this is a search answer of a few kilobytes, and a body
             // that outgrows the cap is not one.
-            val source = response.body.source()
+            val source = it.body.source()
             if (source.request(MAX_JSON_BYTES + 1)) throw IOException("Answer larger than $MAX_JSON_BYTES bytes")
             return source.readUtf8()
         }
     }
 
     private fun searchUrl(query: String, limit: Int): String? =
-        "$base/search/tracks".toHttpUrlOrNull()?.newBuilder()
+        "$base/catalog/search/tracks".toHttpUrlOrNull()?.newBuilder()
             ?.addQueryParameter("q", query)
             ?.addQueryParameter("limit", limit.toString())
             ?.build()
             ?.toString()
 
-    private fun trackUrl(trackId: String) = "$base/track/$trackId"
+    private fun playUrl(trackId: String, session: String?, failedRid: String?): String? =
+        base.toHttpUrlOrNull()?.newBuilder()
+            ?.addPathSegment("v2")
+            ?.addPathSegment("play")
+            ?.addPathSegment(trackId)
+            ?.addQueryParameter("q", "lossless")
+            ?.apply {
+                failedRid?.takeIf(String::isNotEmpty)?.let { addQueryParameter("failed", it) }
+                session?.takeIf(String::isNotEmpty)?.let { addQueryParameter("s", it) }
+            }
+            ?.build()
+            ?.toString()
+
+    private fun executeJson(url: String): okhttp3.Response {
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", USER_AGENT)
+            .build()
+        return searchClient.newCall(request).execute()
+    }
+
+    private fun parsePlayResponse(body: String): PlayResult? {
+        val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
+        val rawUrl = (root["url"] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) ?: return null
+        val baseUrl = base.toHttpUrlOrNull() ?: return null
+        val url = baseUrl.resolve(rawUrl)
+            ?.takeIf { it.isHttps || (!baseUrl.isHttps && it.host == baseUrl.host) }
+            ?.toString()
+            ?: return null
+        val rid = (root["rid"] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)
+        return PlayResult(url, rid)
+    }
+
+    private fun probeAudio(url: String): okhttp3.Response {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .header("Range", "bytes=0-${HEAD_BYTES - 1}")
+            .build()
+        return probeClient.newCall(request).execute()
+    }
+
+    private fun reportPlay(rid: String?, ok: Boolean, elapsedMs: Long, lossless: Boolean) {
+        if (rid == null) return
+        val url = base.toHttpUrlOrNull()?.newBuilder()
+            ?.addPathSegment("v2")
+            ?.addPathSegment("report")
+            ?.addPathSegment(rid)
+            ?.build()
+            ?.toString() ?: return
+        val body = buildJsonObject {
+            put("ok", ok)
+            put("ms", elapsedMs)
+            put("lossless", lossless)
+        }.toString()
+        val request = Request.Builder()
+            .url(url)
+            .header("Content-Type", "text/plain")
+            .header("User-Agent", USER_AGENT)
+            .post(body.toRequestBody())
+            .build()
+        try {
+            reportClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) TrackLog.w(TAG, "Monochrome play report failed: HTTP ${response.code}")
+            }
+        } catch (e: IOException) {
+            TrackLog.w(TAG, "Monochrome play report failed: ${e.message}")
+        }
+    }
+
+    private fun requiresSession(): Boolean =
+        base.toHttpUrlOrNull()?.host?.let { it in SESSION_HOSTS } == true
+
+    private fun withSession(url: String, session: String): String {
+        if (session.isEmpty()) return url
+        return url.toHttpUrlOrNull()?.newBuilder()
+            ?.addQueryParameter("s", session)
+            ?.build()?.toString() ?: url
+    }
+
+    private fun elapsedMs(startedAtNs: Long): Long =
+        ((System.nanoTime() - startedAtNs).coerceAtLeast(0L) / 1_000_000L)
+
+    private data class PlayResult(val url: String, val rid: String?)
 
     private fun MonochromeRow.toSong() = Song(
         videoId = SourceRegistry.trackKey(config.id, id),
@@ -298,7 +467,7 @@ class MonochromeSource(
     )
 
     internal companion object {
-        const val DEFAULT_BASE = "https://tracks.monochrome.st"
+        const val DEFAULT_BASE = "https://conductor.monochrome.st"
 
         /** The artist shown for a row that names none, until the app's own words are known (tests, and before [SourceRegistry.init]). */
         const val DEFAULT_UNKNOWN_ARTIST = "Unknown Artist"
@@ -311,12 +480,8 @@ class MonochromeSource(
 
         const val SEARCH_TTL_MS = 10 * 60 * 1000L
 
-        /**
-         * The file behind an id doesn't change. A day is long enough that a
-         * song played twice in a session reads its head once, and short
-         * enough that a re-mastered upload is noticed eventually.
-         */
-        const val PROBE_TTL_MS = 24 * 60 * 60 * 1000L
+        /** Keep the URL cache much shorter than the signed link's expected lifetime. */
+        const val STREAM_URL_TTL_MS = 15_000L
 
         /** How long "not FLAC" is believed; see [probes]. */
         const val MISS_TTL_MS = 5 * 60 * 1000L
@@ -334,8 +499,19 @@ class MonochromeSource(
 
         private val USER_AGENT = "Luvio/v${BuildConfig.VERSION_NAME}"
 
-        /** The ids the catalogue issues: long decimal numbers. Kept loose, but never a path. */
-        private val TRACK_ID = Regex("""[A-Za-z0-9_-]{1,64}""")
+        /** Opaque Conductor IDs may include the `x:` prefix; never accept path separators. */
+        private val TRACK_ID = Regex("""[A-Za-z0-9_:-]{1,128}""")
+
+        private const val MAX_PLAY_ATTEMPTS = 3
+
+        private val SESSION_HOSTS = setOf(
+            "conductor.monochrome.st",
+            "apiv2.monochrome.st",
+            "apiv2n2.monochrome.st",
+            "search-api.monochrome.st",
+            "tracks.monochrome.st",
+            "senl.monochrome.st",
+        )
 
         /**
          * Short, because the live resolve waits on these before audio starts
@@ -346,6 +522,9 @@ class MonochromeSource(
         }
         private val probeClient: OkHttpClient by lazy {
             Http.client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
+        }
+        private val reportClient: OkHttpClient by lazy {
+            Http.client.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
         }
 
         private val json = Json {
@@ -469,7 +648,7 @@ internal data class MonochromeRow(
 @Serializable
 internal data class MonochromeSearch(val tracks: List<MonochromeTrack> = emptyList())
 
-/** A row as `/search/tracks` sends it; every field optional, since the server owes us nothing. */
+/** A row as `/catalog/search/tracks` sends it; every field optional, since the server owes us nothing. */
 @Serializable
 internal data class MonochromeTrack(
     val id: String? = null,

@@ -1502,4 +1502,7 @@
     <string name="lossless_verify_failed">Verification failed</string>
     <string name="lossless_verified_toast">%1$s verified</string>
     <string name="lossless_verify_title">Verify %1$s</string>
+    <string name="monochrome_verify_title">Verify Monochrome</string>
+    <string name="monochrome_verify_instruction">Complete the check below. Luvio will use the resulting session for Monochrome requests.</string>
+    <string name="monochrome_verify_failed">Monochrome verification failed. Try again from Sources.</string>
 </resources>
