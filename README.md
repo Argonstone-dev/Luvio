@@ -9,6 +9,8 @@
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge&labelColor=0d1117)
 ![License](https://img.shields.io/badge/license-GPLv3-blue?style=for-the-badge&labelColor=0d1117)
 
+[![Official Website](https://img.shields.io/badge/Official_Website-luvio--official.vercel.app-fa243c?style=for-the-badge&logo=vercel&logoColor=white&labelColor=0d1117)](https://luvio-official.vercel.app/)
+
 [**Features**](#features) · [**Build**](#build) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer) · [**License**](#license)
 
 </div>
@@ -22,6 +24,7 @@ Luvio is an Android music player forked from [BitChord](https://github.com/kusha
 - **Package name:** `com.argon.luvio`
 - **Base:** BitChord by [kushagrasinghx](https://github.com/kushagrasinghx)
 - **Lossless source:** Monochrome, taken from BitChord X (a BitChord fork) by angorgoc
+- **Monochrome connection (Conductor v2):** adapted from [Mochy Music](https://github.com/realidkroo/Mochy-Music) by [realidkroo](https://github.com/realidkroo)
 
 ## Features
 
@@ -96,6 +99,7 @@ Luvio would not exist without the work of others:
 
 - **[BitChord](https://github.com/kushagrasinghx/BitChord)** by kushagrasinghx: the base codebase (GPLv3).
 - **BitChord X** by **angorgoc**: the BitChord fork that provides the Monochrome lossless source.
+- **[Mochy Music](https://github.com/realidkroo/Mochy-Music)** by realidkroo: reference for the current Monochrome connection, Conductor v2 (GPLv3).
 - **Laya**: logo and icon artwork.
 - **Monochrome**: the third-party lossless source.
 
@@ -111,7 +115,7 @@ Thanks to everyone who contributed to these projects.
 
 Luvio is an independent, community-driven, unofficial project.
 
-- **No affiliation.** Luvio is not affiliated with, endorsed by, or connected to YouTube, Google, BitChord's author, angorgoc (BitChord X), Laya, Monochrome, or any of their owners.
+- **No affiliation.** Luvio is not affiliated with, endorsed by, or connected to YouTube, Google, BitChord's author, angorgoc (BitChord X), realidkroo (Mochy Music), Laya, Monochrome, or any of their owners.
 - **No media hosting.** Luvio does not host, upload or store copyrighted music. It only acts as a client for local files and third-party services.
 - **Monochrome source.** The Monochrome lossless source relies on an unofficial third-party server that can change or stop working at any time, without notice. It is disabled by default and you enable it at your own risk.
 - **Your responsibility.** You are responsible for making sure your use of Luvio and of any third-party service complies with your local copyright laws and the terms of service of those services.
