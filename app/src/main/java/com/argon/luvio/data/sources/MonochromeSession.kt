@@ -1,198 +1,208 @@
 package com.argon.luvio.data.sources
 
+import android.annotation.SuppressLint
 import android.content.Context
-import android.content.SharedPreferences
+import android.graphics.Color
+import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import com.argon.luvio.BuildConfig
-import com.argon.luvio.auth.EncryptedPrefs
 import com.argon.luvio.data.Http
 import com.argon.luvio.data.TrackLog
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.put
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
+import org.json.JSONArray
+import org.json.JSONObject
 
-/** Turnstile session shared by Monochrome search, play and the verification UI. */
-internal object MonochromeSession {
-
-    data class VerificationRequest internal constructor(val id: Long)
-
-    data class Session internal constructor(val value: String, val expiresAtMs: Long)
-
-    private data class Waiting(
-        val request: VerificationRequest,
-        val result: CompletableFuture<Session?>,
-    )
-
-    private val lock = Any()
-    private val ids = AtomicLong()
-    private val json = Json { ignoreUnknownKeys = true }
-    private val client by lazy {
-        Http.transportClient.newBuilder().callTimeout(10, TimeUnit.SECONDS).build()
-    }
-
-    @Volatile
-    private var preferences: SharedPreferences? = null
-
-    private var current: Session? = null
-    private var waiting: Waiting? = null
-
-    val pending = MutableStateFlow<VerificationRequest?>(null)
-
-    fun init(context: Context) {
-        val prefs = EncryptedPrefs.open(context, PREFS_NAME, PLAIN_PREFS_NAME)
-        synchronized(lock) {
-            preferences = prefs
-            current = read(prefs)
-        }
-    }
-
-    /** A still-usable session, including Monochrome's short-lived "no session required" answer. */
-    fun cached(): Session? = synchronized(lock) {
-        val stored = current ?: preferences?.let(::read)?.also { current = it }
-        stored?.takeIf { it.expiresAtMs > System.currentTimeMillis() + RENEW_AHEAD_MS }
-    }
-
-    /**
-     * Gets a session or holds the network caller while the listener completes
-     * Turnstile in the activity's WebView. Call only from a worker thread.
-     */
-    fun acquire(force: Boolean): Session? {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            TrackLog.w(TAG, "Monochrome verification requested on the main thread")
-            return null
-        }
-        val future = synchronized(lock) {
-            if (!force) cached()?.let { return it }
-            if (force) clearLocked()
-            waiting?.result ?: CompletableFuture<Session?>().also { result ->
-                val request = VerificationRequest(ids.incrementAndGet())
-                waiting = Waiting(request, result)
-                pending.value = request
-                TrackLog.d(TAG, "Monochrome is waiting for Turnstile verification")
-            }
-        }
-        return try {
-            future.get(VERIFY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        } catch (e: Exception) {
-            synchronized(lock) {
-                if (waiting?.result === future) {
-                    waiting = null
-                    pending.value = null
-                    future.complete(null)
-                }
-            }
-            TrackLog.w(TAG, "Monochrome verification did not finish: ${e.message}")
-            null
-        }
-    }
-
-    fun cancel(requestId: Long) {
-        val future = synchronized(lock) {
-            val active = waiting?.takeIf { it.request.id == requestId } ?: return
-            waiting = null
-            pending.value = null
-            active.result
-        }
-        future.complete(null)
-    }
-
-    /** Exchange a Turnstile token for a conductor session and wake waiting requests. */
-    fun complete(requestId: Long, token: String): Result<Unit> {
-        if (token.isBlank()) return fail(requestId, IOException("Monochrome returned an empty verification token"))
-        val active = synchronized(lock) { waiting?.takeIf { it.request.id == requestId } }
-            ?: return Result.failure(IOException("Monochrome verification is no longer active"))
-
-        return try {
-            val body = buildJsonObject { put("token", token) }.toString()
-                .toRequestBody(JSON_MEDIA_TYPE)
-            val request = Request.Builder()
-                .url(SESSION_URL)
-                .header("Accept", "application/json")
-                .header("User-Agent", USER_AGENT)
-                .post(body)
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                val root = json.parseToJsonElement(response.body.string()) as? JsonObject
-                    ?: throw IOException("Invalid session response")
-                val value = root.string("session").orEmpty()
-                val nowSeconds = System.currentTimeMillis() / 1000
-                val expiresAt = root.long("expires")
-                    ?.takeIf { it > nowSeconds }
-                    ?.times(1000)
-                    ?: (System.currentTimeMillis() + NO_SESSION_TTL_MS)
-                val session = Session(value, expiresAt)
-                synchronized(lock) {
-                    if (waiting?.request?.id != requestId) throw IOException("Monochrome verification was cancelled")
-                    current = session
-                    preferences?.edit()
-                        ?.putString(KEY_SESSION, value)
-                        ?.putLong(KEY_EXPIRES_AT, expiresAt)
-                        ?.apply()
-                    waiting = null
-                    pending.value = null
-                }
-                active.result.complete(session)
-                TrackLog.d(TAG, "Monochrome session established")
-                Result.success(Unit)
-            }
-        } catch (e: Exception) {
-            fail(requestId, e)
-        }
-    }
-
-    private fun fail(requestId: Long, error: Exception): Result<Unit> {
-        val future = synchronized(lock) {
-            val active = waiting?.takeIf { it.request.id == requestId } ?: return Result.failure(error)
-            waiting = null
-            pending.value = null
-            active.result
-        }
-        future.complete(null)
-        TrackLog.w(TAG, "Monochrome session exchange failed: ${error.message}")
-        return Result.failure(error)
-    }
-
-    private fun clearLocked() {
-        current = null
-        preferences?.edit()
-            ?.remove(KEY_SESSION)
-            ?.remove(KEY_EXPIRES_AT)
-            ?.apply()
-    }
-
-    private fun read(prefs: SharedPreferences): Session? {
-        val value = prefs.getString(KEY_SESSION, null) ?: return null
-        val expiresAt = prefs.getLong(KEY_EXPIRES_AT, 0L)
-        return Session(value, expiresAt).takeIf { expiresAt > System.currentTimeMillis() }
-    }
-
-    private fun JsonObject.string(name: String): String? =
-        (this[name] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
-
-    private fun JsonObject.long(name: String): Long? =
-        (this[name] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull
+/**
+ * Monochrome's quick check (Cloudflare Turnstile) and the session it hands out.
+ * The check runs on Monochrome's own page in a WebView; its token is traded for
+ * the value Conductor v2 calls carry as `s`.
+ *
+ * Adapted from Mochy Music's MonochromeModule and WebCheckRunner (GPL-3.0).
+ */
+object MonochromeSession {
 
     private const val TAG = "Luvio"
-    private const val PREFS_NAME = "luvio_monochrome"
-    private const val PLAIN_PREFS_NAME = "luvio_monochrome_plain"
-    private const val KEY_SESSION = "session"
-    private const val KEY_EXPIRES_AT = "session_expires_at"
+    private const val CHECK_URL = "https://monochrome.st/challenge"
     private const val SESSION_URL = "https://conductor.monochrome.st/session"
-    private const val RENEW_AHEAD_MS = 30 * 60 * 1000L
-    private const val NO_SESSION_TTL_MS = 40 * 60 * 1000L
-    private const val VERIFY_TIMEOUT_SECONDS = 90L
-    private const val USER_AGENT = "Luvio/v${BuildConfig.VERSION_NAME}"
-    private val JSON_MEDIA_TYPE = "application/json".toMediaType()
+    private const val TOKEN_FIELD = "cf-turnstile-response"
+    private const val PREFS = "luvio_monochrome"
+    private const val RENEW_AHEAD_S = 30L * 60
+    private const val NO_SESSION_S = 40L * 60
+    private const val TIMEOUT_MS = 90_000L
+    private const val QUIET_TIMEOUT_MS = 20_000L
+    private const val RETRY_REST_MS = 60_000L
+    private const val POLL_MS = 400L
+    private const val SHOWN_HEIGHT_PX = 8
+    const val CARD_WIDTH_DP = 300
+    const val CARD_HEIGHT_DP = 65
+
+    /** The check running now; the card shows [view] once [needsTap]. */
+    data class Check(val view: WebView, val needsTap: Boolean)
+
+    private val current = MutableStateFlow<Check?>(null)
+    val running = current.asStateFlow()
+
+    /** Screens able to show the card right now. */
+    @Volatile
+    private var screens = 0
+
+    private var app: Context? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val main = Handler(Looper.getMainLooper())
+    private var checking: Deferred<String?>? = null
+    private var lastFailedAt = 0L
+
+    fun init(context: Context) {
+        app = context.applicationContext
+    }
+
+    fun screenShowing(showing: Boolean) {
+        screens = (screens + if (showing) 1 else -1).coerceAtLeast(0)
+    }
+
+    private fun prefs() = app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /**
+     * A session value (blank when Monochrome says none is needed), or null when
+     * the check hasn't passed within [waitMs]. The check itself carries on.
+     */
+    suspend fun get(waitMs: Long, force: Boolean = false): String? {
+        val now = System.currentTimeMillis() / 1000
+        val store = prefs() ?: return null
+        val expires = store.getLong("expires", 0L)
+        val held = store.getString("session", null)?.takeIf { expires > now }
+        if (held != null && expires - RENEW_AHEAD_S > now) return held
+        val check = start(force)
+        if (held != null) return held
+        return check?.let { withTimeoutOrNull(waitMs) { it.await() } }
+    }
+
+    fun forget() {
+        prefs()?.edit()?.clear()?.apply()
+    }
+
+    @Synchronized
+    private fun start(force: Boolean): Deferred<String?>? {
+        checking?.takeIf { it.isActive }?.let { return it }
+        if (!force && SystemClock.elapsedRealtime() - lastFailedAt < RETRY_REST_MS && lastFailedAt != 0L) return null
+        val result = CompletableDeferred<String?>()
+        checking = result
+        scope.launch {
+            val value = runCatching { newSession() }
+                .onFailure { TrackLog.w(TAG, "Monochrome quick check failed: ${it.message}") }
+                .getOrNull()
+            lastFailedAt = if (value == null) SystemClock.elapsedRealtime() else 0L
+            result.complete(value)
+        }
+        return result
+    }
+
+    private suspend fun newSession(): String? {
+        val context = app ?: return null
+        val token = CompletableDeferred<String?>()
+        withContext(Dispatchers.Main) { open(context, token) }
+        val passed = try {
+            withTimeoutOrNull(TIMEOUT_MS) { token.await() }
+        } finally {
+            main.post { close() }
+        } ?: return null
+
+        val request = Request.Builder()
+            .url(SESSION_URL)
+            .header("Accept", "application/json")
+            .header("User-Agent", "Luvio/v${BuildConfig.VERSION_NAME}")
+            .post(JSONObject().put("token", passed).toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        Http.client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                TrackLog.w(TAG, "Monochrome turned the quick check down (${response.code})")
+                return null
+            }
+            val body = JSONObject(response.body.string())
+            val value = if (body.isNull("session")) "" else body.optString("session")
+            val now = System.currentTimeMillis() / 1000
+            val expires = body.optLong("expires").takeIf { value.isNotEmpty() && it > now } ?: (now + NO_SESSION_S)
+            prefs()?.edit()?.putString("session", value)?.putLong("expires", expires)?.apply()
+            return value
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun open(context: Context, token: CompletableDeferred<String?>) {
+        val view = runCatching { WebView(context) }.getOrNull()
+        if (view == null) {
+            token.complete(null)
+            return
+        }
+        view.settings.javaScriptEnabled = true
+        view.settings.domStorageEnabled = true
+        view.settings.userAgentString = "${view.settings.userAgentString} Luvio/v${BuildConfig.VERSION_NAME}"
+        view.setBackgroundColor(Color.TRANSPARENT)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.isForMainFrame
+        }
+        // Laid out before any screen shows it, so the check can pass unseen.
+        val density = context.resources.displayMetrics.density
+        val width = (CARD_WIDTH_DP * density).toInt()
+        val height = (CARD_HEIGHT_DP * density).toInt()
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, width, height)
+        current.value = Check(view, needsTap = false)
+        view.loadUrl(CHECK_URL)
+        poll(view, token, SystemClock.elapsedRealtime())
+    }
+
+    private fun poll(view: WebView, token: CompletableDeferred<String?>, startedAt: Long) {
+        if (token.isCompleted || current.value?.view !== view) return
+        val script = "(function(){var f=document.getElementsByName('$TOKEN_FIELD')[0];" +
+            "return [f?f.value:'',document.body?document.body.scrollHeight:0];})()"
+        view.evaluateJavascript(script) { result ->
+            val reading = runCatching { JSONArray(result) }.getOrNull()
+            val found = reading?.optString(0).orEmpty()
+            if (found.isNotEmpty()) {
+                token.complete(found)
+                return@evaluateJavascript
+            }
+            val needsTap = (reading?.optInt(1) ?: 0) > SHOWN_HEIGHT_PX
+            current.value = Check(view, needsTap)
+            // Nobody can tap it with the app out of sight.
+            if (screens == 0 && (needsTap || SystemClock.elapsedRealtime() - startedAt > QUIET_TIMEOUT_MS)) {
+                token.complete(null)
+                return@evaluateJavascript
+            }
+            main.postDelayed({ poll(view, token, startedAt) }, POLL_MS)
+        }
+    }
+
+    private fun close() {
+        val check = current.value ?: return
+        current.value = null
+        main.postDelayed({
+            (check.view.parent as? ViewGroup)?.removeView(check.view)
+            check.view.destroy()
+        }, 300)
+    }
 }

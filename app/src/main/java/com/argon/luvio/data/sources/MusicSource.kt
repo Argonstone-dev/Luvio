@@ -15,6 +15,8 @@ data class SourceStream(
     val url: String,
     val format: StreamFormat = StreamFormat(),
     val headers: Map<String, String> = emptyMap(),
+    /** When [url] stops working, for short-lived links; null when it doesn't say. */
+    val expiresAtMs: Long? = null,
     /**
      * Whether this is less than was asked for, taken because nothing better
      * turned up in time.

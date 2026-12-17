@@ -96,7 +96,6 @@ Luvio would not exist without the work of others:
 
 - **[BitChord](https://github.com/kushagrasinghx/BitChord)** by kushagrasinghx: the base codebase (GPLv3).
 - **BitChord X** by **angorgoc**: the BitChord fork that provides the Monochrome lossless source.
-- **[Mochy Music](https://github.com/realidkroo/Mochy-Music)** by **realidkroo**: reference and GPL-3.0 source for the Monochrome Conductor v2 and Turnstile-session flow.
 - **Laya**: logo and icon artwork.
 - **Monochrome**: the third-party lossless source.
 

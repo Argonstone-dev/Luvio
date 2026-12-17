@@ -60,7 +60,8 @@ object StreamChoice {
      */
     fun of(videoId: String): SourceStream? {
         val choice = chosen[videoId] ?: return null
-        if (SystemClock.elapsedRealtime() - choice.at > TTL_MS) {
+        val linkExpired = choice.stream.expiresAtMs?.let { System.currentTimeMillis() > it } == true
+        if (linkExpired || SystemClock.elapsedRealtime() - choice.at > TTL_MS) {
             chosen.remove(videoId)
             return null
         }

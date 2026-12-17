@@ -77,7 +77,6 @@ import com.argon.luvio.data.sources.AddonSource
 import com.argon.luvio.data.sources.SourceConfig
 import com.argon.luvio.data.sources.SourceHealth
 import com.argon.luvio.data.sources.SourceKind
-import com.argon.luvio.data.sources.MonochromeSession
 import com.argon.luvio.data.sources.SourceRegistry
 import com.argon.luvio.data.sources.LosslessSource
 import com.argon.luvio.data.sources.lossless.LosslessProvider
@@ -130,7 +129,6 @@ fun SourcesScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val configs by SourceRegistry.configs.collectAsStateWithLifecycle()
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
@@ -255,13 +253,7 @@ fun SourcesScreen(
                         // Anything the user configured is theirs to edit or
                         // delete. JioSaavn and YouTube have no address to
                         // change, so a tap on them would open an empty editor.
-                        onClick = when {
-                            config.kind == SourceKind.MONOCHROME -> ({
-                                scope.launch(Dispatchers.IO) { MonochromeSession.acquire(force = true) }
-                            })
-                            config.kind.needsServer -> ({ onEditSource(config) })
-                            else -> null
-                        },
+                        onClick = if (config.kind.needsServer) ({ onEditSource(config) }) else null,
                         onChooseQuality = { onChooseSourceQuality(config) },
                         // YouTube gets no switch at all — see
                         // [SourceRegistry.setEnabled] for why one would be a lie.

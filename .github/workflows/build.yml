@@ -8,7 +8,7 @@ on:
       tag:
         description: 'Release tag (example: v1.2.1.11)'
         required: true
-        default: 'v1.2.1.11'
+        default: 'v1.2.1.13'
       changelog:
         description: 'Release changelog, separate each item with a semicolon'
         required: false
