@@ -3013,6 +3013,8 @@ private fun BitChordApp(
         // Everything a page's menu floats over, and so what [pageBackdrop]
         // takes its still of; the menus themselves are drawn outside it. On the
         // window's background, which the pages don't paint: see `paintBackdrop`.
+        // Its own method: keeps LuvioApp under the JVM 64KB limit on Kotlin 2.4.
+        Isolated {
         Row(
             Modifier
                 .fillMaxSize()
@@ -4489,6 +4491,7 @@ private fun BitChordApp(
                 }
             }
 
+        }
         }
 
         val playerRaised = showNowPlaying && playerSong != null
