@@ -7,7 +7,7 @@
 **YouTube Music client for Android, with lossless sources and bit-perfect USB DAC output.**
 
 [![Download](https://img.shields.io/badge/Download-APK-fa2d48?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Argonstone-dev/Luvio/releases/latest)
-[![Website](https://img.shields.io/badge/Official-Website-111111?style=for-the-badge&logo=vercel&logoColor=white)](https://official-luviomusic.vercel.app/)
+[![Website](https://img.shields.io/badge/Official-Website-111111?style=for-the-badge&logo=vercel&logoColor=white)](https://get-luviomusic.vercel.app/)
 [![Releases](https://img.shields.io/badge/All-Releases-5865F2?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Argonstone-dev/Luvio/releases)
 [![Report Bug](https://img.shields.io/badge/Report-Bug-d73a49?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Argonstone-dev/Luvio/issues)
 
