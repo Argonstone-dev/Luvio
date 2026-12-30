@@ -24,7 +24,7 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![Gradle](https://img.shields.io/badge/Gradle-02303A?style=flat-square&logo=gradle&logoColor=white)
 
-[Features](#features) 路 [Screenshots](#screenshots) 路 [Download](#download) 路 [Build](#build-from-source) 路 [Credits](#credits) 路 [Disclaimer](#disclaimer) 路 [License](#license)
+[Features](#features) | [Screenshots](#screenshots) | [Download](#download) | [Build](#build-from-source) | [Credits](#credits) | [Disclaimer](#disclaimer) | [License](#license)
 
 </div>
 
@@ -184,7 +184,7 @@ Copyright of the original code remains with BitChord's author and contributors. 
 
 <div align="center">
 
-If you enjoy Luvio, consider giving it a 猸�
+If you enjoy Luvio, consider giving it a 猸�
 
 Maintained by [Argonstone-dev](https://github.com/Argonstone-dev)
 
