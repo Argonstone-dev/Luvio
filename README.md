@@ -1,17 +1,30 @@
 <div align="center">
 
-<img src="logo.svg" width="160" alt="Luvio">
+<img src="logo.svg" alt="Luvio" width="160" />
 
 # Luvio
 
-**Aesthetic YouTube Music client for Android, with optional Monochrome lossless source.**
+**YouTube Music client for Android, with lossless sources and bit-perfect USB DAC output.**
 
-![Platform](https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge&labelColor=0d1117)
-![License](https://img.shields.io/badge/license-GPLv3-blue?style=for-the-badge&labelColor=0d1117)
+[![Download](https://img.shields.io/badge/Download-APK-fa2d48?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Argonstone-dev/Luvio/releases/latest)
+[![Website](https://img.shields.io/badge/Official-Website-111111?style=for-the-badge&logo=vercel&logoColor=white)](https://official-luviomusic.vercel.app/)
+[![Releases](https://img.shields.io/badge/All-Releases-5865F2?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Argonstone-dev/Luvio/releases)
+[![Report Bug](https://img.shields.io/badge/Report-Bug-d73a49?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Argonstone-dev/Luvio/issues)
 
-[![Official Website](https://img.shields.io/badge/Official_Website-fa243c?style=for-the-badge&logo=vercel&logoColor=white&labelColor=0d1117)](https://luvio-music-official.vercel.app/)
+[![Latest Release](https://img.shields.io/github/v/release/Argonstone-dev/Luvio?style=flat-square&label=release&color=fa2d48)](https://github.com/Argonstone-dev/Luvio/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Argonstone-dev/Luvio/total?style=flat-square&color=brightgreen)](https://github.com/Argonstone-dev/Luvio/releases)
+[![Stars](https://img.shields.io/github/stars/Argonstone-dev/Luvio?style=flat-square&color=yellow)](https://github.com/Argonstone-dev/Luvio/stargazers)
+[![Forks](https://img.shields.io/github/forks/Argonstone-dev/Luvio?style=flat-square)](https://github.com/Argonstone-dev/Luvio/network/members)
+[![Issues](https://img.shields.io/github/issues/Argonstone-dev/Luvio?style=flat-square)](https://github.com/Argonstone-dev/Luvio/issues)
+[![Last Commit](https://img.shields.io/github/last-commit/Argonstone-dev/Luvio?style=flat-square)](https://github.com/Argonstone-dev/Luvio/commits)
+[![License](https://img.shields.io/badge/license-GPLv3-blue?style=flat-square)](LICENSE)
 
-[**Features**](#features) · [**Build**](#build) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer) · [**License**](#license)
+![Android](https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android TV](https://img.shields.io/badge/Android%20TV-4285F4?style=flat-square&logo=androidtv&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
+![Gradle](https://img.shields.io/badge/Gradle-02303A?style=flat-square&logo=gradle&logoColor=white)
+
+[Features](#features) · [Screenshots](#screenshots) · [Download](#download) · [Build](#build-from-source) · [Credits](#credits) · [Disclaimer](#disclaimer) · [License](#license)
 
 </div>
 
@@ -19,32 +32,64 @@
 
 ## About
 
-Luvio is an Android music player forked from [BitChord](https://github.com/kushagrasinghx/BitChord), a modern YouTube Music client with clean aesthetics inspired by Apple Music. Luvio keeps BitChord's codebase and adds its own changes on top.
+Luvio is an Android music player with an Apple Music–inspired interface, built for listeners who care about sound quality. It started as a fork of [BitChord](https://github.com/kushagrasinghx/BitChord) and is now independently developed and maintained by [Argonstone-dev](https://github.com/Argonstone-dev), with its own direction and features.
 
 - **Package name:** `com.argon.luvio`
 - **Base:** BitChord by [kushagrasinghx](https://github.com/kushagrasinghx)
-- **Lossless source:** Monochrome, taken from BitChord X (a BitChord fork) by angorgoc
-- **Monochrome connection (Conductor v2):** adapted from [Mochy Music](https://github.com/realidkroo/Mochy-Music) by [realidkroo](https://github.com/realidkroo)
 
 ## Features
 
-Inherited from BitChord:
+### Audio
 
-- Search, browse and play music from YouTube Music
-- Gapless playback with crossfade, background playback via a media session
-- Offline downloads and local library support
+- **Lossless sources:** Tidal, Qobuz (up to Hi-Res FLAC) and Monochrome. Enable each one and set the priority order.
+- **Bit-perfect USB DAC output:** drives the DAC directly through libusb, bypassing the Android mixer.
+- **Audio Pipeline:** inspect the live path from decoder to output, including format, bit depth and sample rate.
+- **Dolby Atmos:** requires a compatible device and audio file.
+- **DAC volume control:** in-app volume for DACs without hardware volume.
+
+### Experience
+
+- Search, browse and play from YouTube Music
 - Word-synced lyrics from multiple providers
-- Dynamic artwork-based Material theming
-- Pluggable sources, scrobbling (Last.fm, ListenBrainz) and more
+- Gapless playback, crossfade, Radio and Automix
+- Background playback via a media session
+- Offline downloads, local library and WebDAV folders
+- Pluggable sources and addons
+- Dynamic artwork-based theming
+- Last.fm, ListenBrainz and Discord Rich Presence
 
-Added in Luvio:
+## Screenshots
 
-- **Monochrome lossless source.** Off by default, enable it under **Sources**.
-- Rebranded identity: new package name, logo and icon.
+<div align="center">
 
-> The feature list of the upstream project can change over time. See the [BitChord README](https://github.com/kushagrasinghx/BitChord#features) for its current features.
+| Home | Sources | Audio Pipeline |
+|:---:|:---:|:---:|
+| <img src="screenshots/home.jpg" width="240" alt="Home" /> | <img src="screenshots/source.jpg" width="240" alt="Sources" /> | <img src="screenshots/pipeline.jpg" width="240" alt="Audio Pipeline" /> |
 
-## Build
+| Dolby Atmos | Hi-Res | Lossless |
+|:---:|:---:|:---:|
+| <img src="screenshots/nowplayingdolby.jpg" width="240" alt="Now Playing Dolby Atmos" /> | <img src="screenshots/nowplayinghires.jpg" width="240" alt="Now Playing Hi-Res" /> | <img src="screenshots/nowplayinglossless.jpg" width="240" alt="Now Playing Lossless" /> |
+
+| Local Music |
+|:---:|
+| <img src="screenshots/localmusic.jpg" width="240" alt="Local Music" /> |
+
+</div>
+
+## Download
+
+Get the latest APK from [**Releases**](https://github.com/Argonstone-dev/Luvio/releases/latest).
+
+| Build | Recommended for |
+|---|---|
+| `universal` | Works on all devices |
+| `arm64-v8a` | Most modern phones |
+| `armeabi-v7a` | Older 32-bit devices |
+| `x86_64` | Emulators and x86 devices |
+
+Android TV users should pick the `LuvioTV` APK.
+
+## Build from Source
 
 ### Requirements
 
@@ -54,32 +99,24 @@ Added in Luvio:
 
 ### Option 1: GitHub Actions (no local setup)
 
-1. Fork or push this repository to your own GitHub account.
+1. Fork this repository to your GitHub account.
 2. Open the **Actions** tab and select the **Build APK** workflow.
 3. Click **Run workflow**.
-4. When it finishes, download the APK from the **Artifacts** section of the run.
+4. When it finishes, download the APK from the **Artifacts** section.
 
 ### Option 2: Local build
 
 ```bash
-git clone https://github.com/<your-username>/Luvio.git
+git clone https://github.com/Argonstone-dev/Luvio.git
 cd Luvio
-
-# Debug build (prod flavor)
 ./gradlew :app:assembleProdDebug
 ```
 
-On Windows use `gradlew.bat` instead of `./gradlew`.
-
-The APK is written to:
-
-```
-app/build/outputs/apk/prod/debug/
-```
+On Windows use `gradlew.bat`. The APK is written to `app/build/outputs/apk/prod/debug/`.
 
 ### Release build (optional)
 
-To sign a release APK, copy `keystore.properties.example` to `keystore.properties`, fill in your own keystore details, then run:
+Copy `keystore.properties.example` to `keystore.properties`, fill in your keystore details, then run:
 
 ```bash
 ./gradlew :app:assembleProdRelease
@@ -87,50 +124,59 @@ To sign a release APK, copy `keystore.properties.example` to `keystore.propertie
 
 Never commit `keystore.properties` or your keystore file.
 
-### Troubleshooting
+<details>
+<summary><b>Troubleshooting</b></summary>
 
 - **SDK not found:** create `local.properties` with `sdk.dir=/path/to/Android/Sdk`.
 - **Out of memory:** raise `org.gradle.jvmargs` in `gradle.properties`.
 - **Stale build:** run `./gradlew clean` and build again.
 
+</details>
+
 ## Credits
 
-Luvio would not exist without the work of others:
+| Project | Contribution |
+|---|---|
+| [BitChord](https://github.com/kushagrasinghx/BitChord) by kushagrasinghx | Original codebase |
+| BitChord X by angorgoc | Monochrome lossless source |
+| [Mochy Music](https://github.com/realidkroo/Mochy-Music) by realidkroo | Reference for the Monochrome connection (Conductor v2, GPLv3) |
+| [Mornye Extension](https://github.com/mornyeapp/Mornye-Extension) by zarzet | Tidal and Qobuz lossless addon |
+| impin2rex | Tidal and Qobuz source |
+| [Resonada](https://gitlab.com/resonada/resonada) | Bit-perfect USB DAC extension and libusb |
+| [am-lyrics](https://github.com/binimum/am-lyrics) by binimum | Apple-style lyrics animation |
+| Laya | Logo and icon artwork |
+| Monochrome | Third-party lossless source |
 
-- **[BitChord](https://github.com/kushagrasinghx/BitChord)** by kushagrasinghx: the base codebase (GPLv3).
-- **BitChord X** by **angorgoc**: the BitChord fork that provides the Monochrome lossless source.
-- **[Mochy Music](https://github.com/realidkroo/Mochy-Music)** by realidkroo: reference for the current Monochrome connection, Conductor v2 (GPLv3).
-- **Laya**: logo and icon artwork.
-- **Monochrome**: the third-party lossless source.
-
-Third-party projects credited by upstream BitChord and inherited here:
-
-- [am-lyrics](https://github.com/binimum/am-lyrics) by binimum: Apple-like lyrics animation.
-- [Mornye](https://github.com/mornyeapp/Mornye): reference for bit-perfect USB exclusive output.
-- Lyrics providers: lrc.red, BiniLyrics, BetterLyrics, LyricsPlus, SimpMusic, Unison, Megalobiz, KuGou, LRCLIB and Genius.
-
-Thanks to everyone who contributed to these projects.
+**Lyrics providers:** lrc.red, BiniLyrics, BetterLyrics, LyricsPlus, SimpMusic, Unison, Megalobiz, KuGou, LRCLIB and Genius.
 
 ## Disclaimer
 
 Luvio is an independent, community-driven, unofficial project.
 
-- **No affiliation.** Luvio is not affiliated with, endorsed by, or connected to YouTube, Google, BitChord's author, angorgoc (BitChord X), realidkroo (Mochy Music), Laya, Monochrome, or any of their owners.
+- **No affiliation.** Luvio is not affiliated with or endorsed by Google, YouTube, Tidal, Qobuz, Dolby, Apple, Monochrome, or the authors of the projects credited above.
 - **No media hosting.** Luvio does not host, upload or store copyrighted music. It only acts as a client for local files and third-party services.
-- **Monochrome source.** The Monochrome lossless source relies on an unofficial third-party server that can change or stop working at any time, without notice. It is disabled by default and you enable it at your own risk.
-- **Your responsibility.** You are responsible for making sure your use of Luvio and of any third-party service complies with your local copyright laws and the terms of service of those services.
-- **No warranty.** This software is provided "as is", without warranty of any kind. The author is not liable for any damage, data loss, or account issues resulting from its use.
-- **Educational use.** Luvio is provided for personal, research and educational purposes.
+- **Third-party sources.** Lossless sources rely on services that can change or stop working at any time. Monochrome uses an unofficial server and is disabled by default.
+- **Your responsibility.** You are responsible for complying with your local copyright laws and the terms of the services you use.
+- **No warranty.** The software is provided "as is". The author is not liable for any damage, data loss or account issues.
+- **Educational use.** Provided for personal, research and educational purposes.
 
 ## License
 
-Luvio is free software released under the **GNU General Public License v3.0 (GPLv3)**, the same license as its upstream, [BitChord](https://github.com/kushagrasinghx/BitChord). See [LICENSE](LICENSE) for the full text.
-
-In short, under the GPLv3:
+Released under the [GNU General Public License v3.0](LICENSE), the same license as the upstream [BitChord](https://github.com/kushagrasinghx/BitChord).
 
 - You may use, study, modify and redistribute Luvio.
-- Any distribution, including modified versions and built APKs, must provide the corresponding source code under the same license.
+- Any distribution, including modified versions and APKs, must provide the corresponding source code under the same license.
 - Original copyright and license notices must be kept.
 - Modified files should carry a notice stating that they were changed.
 
 Copyright of the original code remains with BitChord's author and contributors. Modifications made in Luvio are copyright of their respective authors.
+
+---
+
+<div align="center">
+
+If you enjoy Luvio, consider giving it a ⭐
+
+Maintained by [Argonstone-dev](https://github.com/Argonstone-dev)
+
+</div>
