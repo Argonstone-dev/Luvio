@@ -9,7 +9,7 @@
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge&labelColor=0d1117)
 ![License](https://img.shields.io/badge/license-GPLv3-blue?style=for-the-badge&labelColor=0d1117)
 
-[![Official Website](https://img.shields.io/badge/Official_Website-luvio--official.vercel.app-fa243c?style=for-the-badge&logo=vercel&logoColor=white&labelColor=0d1117)](https://luvio-official.vercel.app/)
+[![Official Website](https://img.shields.io/badge/Official_Website-fa243c?style=for-the-badge&logo=vercel&logoColor=white&labelColor=0d1117)](https://luvio-music-official.vercel.app/)
 
 [**Features**](#features) · [**Build**](#build) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer) · [**License**](#license)
 
