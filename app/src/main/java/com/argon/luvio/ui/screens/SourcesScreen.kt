@@ -263,9 +263,9 @@ fun SourcesScreen(
                             ({ enabled ->
                                 if (config.kind == SourceKind.JIOSAAVN && enabled && !config.enabled) {
                                     onConfirmJioSaavn()
-                                } else if ((config.kind == SourceKind.TIDAL || config.kind == SourceKind.QOBUZ) && enabled && !config.enabled) {
+                                } else if ((config.kind == SourceKind.TIDAL || config.kind == SourceKind.QOBUZ || config.kind == SourceKind.AMAZON || config.kind == SourceKind.APPLE_MUSIC) && enabled && !config.enabled) {
                                     pendingLosslessVerify = config
-                                } else if ((config.kind == SourceKind.TIDAL || config.kind == SourceKind.QOBUZ) && !enabled) {
+                                } else if ((config.kind == SourceKind.TIDAL || config.kind == SourceKind.QOBUZ || config.kind == SourceKind.AMAZON || config.kind == SourceKind.APPLE_MUSIC) && !enabled) {
                                     LosslessSource.toggled(false, LosslessSource.providerFor(config.kind))
                                     SourceRegistry.setEnabled(config.id, false)
                                 } else {
@@ -832,7 +832,7 @@ private fun SourceRow(
                 SourceKind.ADDON -> SfIcons.Extension
                 SourceKind.CUSTOM_MODULE -> SfIcons.Extension
                 SourceKind.MODULE -> SfIcons.Extension
-                SourceKind.TIDAL, SourceKind.QOBUZ -> SfIcons.GraphicEq
+                SourceKind.TIDAL, SourceKind.QOBUZ, SourceKind.AMAZON, SourceKind.APPLE_MUSIC -> SfIcons.GraphicEq
                 SourceKind.MONOCHROME -> SfIcons.GraphicEq
                 SourceKind.JIOSAAVN -> SfIcons.GraphicEq // or some other icon
                 SourceKind.YOUTUBE -> SfIcons.PlayCircle

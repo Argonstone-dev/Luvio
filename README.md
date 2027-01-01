@@ -41,7 +41,7 @@ Luvio is an Android music player with an Apple Music–inspired interface, built
 
 ### Audio
 
-- **Lossless sources:** Tidal, Qobuz (up to Hi-Res FLAC) and Monochrome. Enable each one and set the priority order.
+- **Lossless sources:** Tidal, Qobuz, Amazon Music, Apple Music (up to Hi-Res / ALAC) and Monochrome. Enable each one and set the priority order.
 - **Bit-perfect output:** three modes:
   - USB DAC direct driver (libusb), on any Android version
   - Built-in DAC via AAudio exclusive, on supported devices
@@ -149,7 +149,7 @@ Never commit `keystore.properties` or your keystore file.
 | [BitChord](https://github.com/kushagrasinghx/BitChord) by kushagrasinghx | Original codebase |
 | BitChord X by angorgoc | Monochrome lossless source |
 | [Mochy Music](https://github.com/realidkroo/Mochy-Music) by realidkroo | Reference for the Monochrome connection (Conductor v2, GPLv3) |
-| [Mornye Extension](https://github.com/mornyeapp/Mornye-Extension) by zarzet | Tidal and Qobuz lossless addon |
+| [Mornye Extension](https://github.com/mornyeapp/Mornye-Extension) by zarzet | Tidal, Qobuz, Amazon Music and Apple Music lossless addon |
 | impin2rex | Tidal and Qobuz source |
 | [Resonada](https://gitlab.com/resonada/resonada) | Bit-perfect USB DAC extension and libusb |
 | [am-lyrics](https://github.com/binimum/am-lyrics) by binimum | Apple-style lyrics animation |
