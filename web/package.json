@@ -1,0 +1,19 @@
+{
+  "name": "Luvio-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @Luvio/app dev",
+    "dev:ext": "pnpm --filter @Luvio/extension dev",
+    "dev:ext:firefox": "pnpm --filter @Luvio/extension dev:firefox",
+    "build": "pnpm -r build",
+    "build:site": "pnpm --filter @Luvio/extension package && pnpm --filter @Luvio/app build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "fixtures": "node scripts/capture-fixtures.mjs"
+  }
+}

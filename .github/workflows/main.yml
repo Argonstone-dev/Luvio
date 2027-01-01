@@ -1,0 +1,40 @@
+name: Move Files to Root
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  move-to-root:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.PAT_TOKEN }}
+          fetch-depth: 1
+
+      - name: Move files from luvio to root
+        run: |
+          # Skip kalau folder luvio gak ada
+          if [ ! -d "luvio" ]; then
+            echo "Folder luvio tidak ditemukan, skip."
+            exit 0
+          fi
+
+          # rsync merge folder yang namanya sama (kayak .github)
+          shopt -s dotglob
+          rsync -a luvio/ ./
+          rm -rf luvio
+
+      - name: Commit and push
+        run: |
+          git config --global user.name "Argonstone-dev"
+          git config --global user.email "thegeeksfan1608@gmail.com"
+          git add .
+          git commit -m "chore: move files from luvio to root" || echo "No changes to commit"
+          git push origin main
