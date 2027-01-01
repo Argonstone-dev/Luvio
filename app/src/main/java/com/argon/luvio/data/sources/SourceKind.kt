@@ -163,6 +163,28 @@ enum class SourceKind(
         rank = 1,
     ),
 
+    /** Built-in Amazon Music; same Zarz broker and verification as [TIDAL]. */
+    AMAZON(
+        label = "Amazon Music",
+        detail = "Lossless FLAC from Amazon Music. Verifies each time it is turned on.",
+        labels = listOf("FLAC", "Lossless", "Hi-Res"),
+        needsServer = false,
+        canServeLossless = true,
+        worthPrefetching = true,
+        rank = 1,
+    ),
+
+    /** Built-in Apple Music; same broker, ALAC when available. */
+    APPLE_MUSIC(
+        label = "Apple Music",
+        detail = "Lossless ALAC from Apple Music. Verifies each time it is turned on.",
+        labels = listOf("ALAC", "Lossless", "Hi-Res"),
+        needsServer = false,
+        canServeLossless = true,
+        worthPrefetching = true,
+        rank = 1,
+    ),
+
     JIOSAAVN(
         label = "JioSaavn",
         detail = "Optional JioSaavn streams up to 320kbps AAC/MP4. Catalogue matching can select the wrong song.",

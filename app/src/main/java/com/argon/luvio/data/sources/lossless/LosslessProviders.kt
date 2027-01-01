@@ -7,6 +7,7 @@ import com.argon.luvio.platform.NetHttp
 import com.argon.luvio.platform.ioDispatcher
 import io.ktor.http.encodeURLParameter
 import kotlin.io.encoding.Base64
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -21,6 +22,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -39,9 +41,9 @@ data class LosslessTrack(
 data class LosslessStream(val url: String, val format: StreamFormat, val transport: String? = null)
 
 /**
- * The built-in Tidal and Qobuz sources: catalogue search against each service's own public web
- * API, streams through the broker the SpotiFLAC extensions use — see [ZarzSession]. Logic ported
- * from SpotiFLAC-Extension `tidal-web` and `qobuz-web` (LGPL-3.0).
+ * Built-in lossless providers: catalogue search against each service's public web API,
+ * streams through the Zarz broker — see [ZarzSession].
+ * Ported from Mornye-Extension tidal-web, qobuz-web, amazon, apple-music (LGPL-3.0).
  */
 sealed class LosslessProvider(val id: String, val label: String, appVersion: String) {
     val session = ZarzSession(appVersion) { userAgent }
@@ -227,7 +229,260 @@ sealed class LosslessProvider(val id: String, val label: String, appVersion: Str
         }
     }
 
-    companion object {
+
+    /**
+     * Amazon Music via Zarz `/dl/amazeamazeamaze` (Mornye amazon extension).
+     * Search: Deezer candidates + Songlink ISRC → Amazon ASIN (skill API not fully ported).
+     */
+    data object Amazon : LosslessProvider("amazon", "Amazon Music", "amzn@2.3.12") {
+
+        override suspend fun search(query: String, limit: Int): List<LosslessTrack> {
+            val encoded = query.encodeURLParameter()
+            val (code, body) = http("https://api.deezer.com/search?q=$encoded&limit=${limit.coerceAtMost(25)}")
+            val data = body?.jsonObject?.get("data")?.jsonArray
+                ?: throw ZarzException("Amazon catalogue probe failed (HTTP $code)")
+            val out = ArrayList<LosslessTrack>(limit)
+            for (element in data) {
+                if (out.size >= limit) break
+                val track = element.jsonObject
+                val title = track.str("title")
+                if (title.isBlank()) continue
+                val artist = track["artist"]?.jsonObject?.str("name").orEmpty()
+                var isrc = track.str("isrc")
+                if (isrc.isBlank()) {
+                    val id = track.str("id")
+                    if (id.isBlank()) continue
+                    val (_, detail) = http("https://api.deezer.com/track/$id")
+                    isrc = detail?.jsonObject?.str("isrc").orEmpty()
+                }
+                if (isrc.isBlank()) continue
+                val asin = resolveAsinFromIsrc(isrc) ?: continue
+                out += LosslessTrack(
+                    id = asin,
+                    title = title,
+                    artist = artist,
+                    album = track["album"]?.jsonObject?.str("title")?.ifBlank { null },
+                    durationSec = track["duration"]?.jsonPrimitive?.intOrNull,
+                    coverUrl = track["album"]?.jsonObject?.str("cover_xl")?.ifBlank { null }
+                        ?: track["album"]?.jsonObject?.str("cover_big")?.ifBlank { null },
+                    explicit = track["explicit_lyrics"]?.jsonPrimitive?.contentOrNull == "true",
+                )
+            }
+            return out
+        }
+
+        private suspend fun resolveAsinFromIsrc(isrc: String): String? {
+            val (code, body) = http("https://api.song.link/v1-alpha.1/links?type=song&id=$isrc")
+            if (code !in 200..299) return null
+            val platforms = body?.jsonObject?.get("linksByPlatform")?.jsonObject ?: return null
+            val amazon = platforms["amazonMusic"]?.jsonObject
+                ?: platforms["amazon"]?.jsonObject
+                ?: return null
+            return asinFromUrl(amazon.str("url").ifBlank { amazon.str("nativeAppUriDesktop") })
+        }
+
+        private fun asinFromUrl(url: String): String? {
+            if (url.isBlank()) return null
+            val m = Regex("""(?:trackAsin|asin)=([A-Z0-9]{10})""", RegexOption.IGNORE_CASE).find(url)
+                ?: Regex("""/tracks?/([A-Z0-9]{10})""", RegexOption.IGNORE_CASE).find(url)
+                ?: Regex("""/albums?/[^/]+/([A-Z0-9]{10})""", RegexOption.IGNORE_CASE).find(url)
+            return m?.groupValues?.getOrNull(1)?.uppercase()
+        }
+
+        override suspend fun stream(trackId: String): LosslessStream? {
+            val asin = trackId.trim().uppercase()
+            if (asin.length != 10) return null
+            val startedAt = Clock.System.now()
+            val ticket = ticket("amazeamazeamaze", asin)
+            val ticketAt = Clock.System.now()
+            val payload = session.post(
+                "/dl/amazeamazeamaze",
+                buildJsonObject {
+                    put("asin", asin)
+                    put("codec", "flac")
+                },
+                mapOf("X-Zarz-Ticket" to ticket),
+            )
+            slowBroker("Amazon", asin, startedAt, ticketAt)
+            val data: JsonObject = when {
+                payload["audio"] is JsonObject -> payload
+                payload["data"] is JsonObject -> payload["data"]!!.jsonObject
+                else -> {
+                    val arr = payload["data"]?.jsonArray ?: payload["items"]?.jsonArray
+                    arr?.firstOrNull()?.jsonObject
+                }
+            } ?: return null
+            val audio = data["audio"] as? JsonObject ?: data
+            val url = audio.str("url").ifBlank { data.str("url") }.ifBlank { data.str("download_url") }
+            if (url.isBlank()) return null
+            return LosslessStream(
+                url = url,
+                format = StreamFormat(
+                    codec = "flac",
+                    sampleRateHz = (audio["sampleRate"] ?: audio["sample_rate"] ?: data["sampleRate"])
+                        ?.jsonPrimitive?.intOrNull,
+                    bitDepth = (audio["bitDepth"] ?: audio["bit_depth"] ?: data["bitDepth"])
+                        ?.jsonPrimitive?.intOrNull,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Apple Music via amp-api + Zarz `/dl/app/download` (Mornye apple-music).
+     * ALAC when the broker can deliver it.
+     */
+    data object AppleMusic : LosslessProvider("apple-music", "Apple Music", "apple-music@1.5.2") {
+        private const val API = "https://amp-api.music.apple.com/v1/catalog"
+        private val tokenLock = Mutex()
+        private var developerToken = ""
+        private var tokenExpires = Instant.DISTANT_PAST
+        private var storefront = "us"
+
+        private suspend fun ensureToken(): String = tokenLock.withLock {
+            if (developerToken.isNotBlank() && Clock.System.now() < tokenExpires) return developerToken
+            val (code, html) = httpText("https://music.apple.com/us/browse")
+            if (code !in 200..299 || html.isNullOrBlank()) {
+                throw ZarzException("Apple Music token page failed (HTTP $code)")
+            }
+            val jwt = Regex("""eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+""")
+                .findAll(html)
+                .map { it.value }
+                .firstOrNull { candidate -> candidate.count { it == '.' } == 2 }
+                ?: throw ZarzException("Apple Music developer token not found")
+            developerToken = jwt
+            val payloadB64 = jwt.split(".").getOrNull(1).orEmpty()
+                .replace('-', '+').replace('_', '/')
+                .let { s -> s + "=".repeat((4 - s.length % 4) % 4) }
+            val exp = runCatching {
+                val jsonPayload = json.parseToJsonElement(String(Base64.decode(payloadB64))).jsonObject
+                jsonPayload["exp"]?.jsonPrimitive?.intOrNull
+            }.getOrNull()
+            tokenExpires = if (exp != null) {
+                Instant.fromEpochSeconds(exp.toLong() - 300)
+            } else {
+                Clock.System.now() + 12.hours
+            }
+            developerToken
+        }
+
+        override suspend fun search(query: String, limit: Int): List<LosslessTrack> {
+            val token = ensureToken()
+            val path = "$API/$storefront/search?term=${query.encodeURLParameter()}&types=songs&limit=$limit"
+            val (code, body) = http(
+                path,
+                headers = mapOf(
+                    "Authorization" to "Bearer $token",
+                    "Origin" to "https://music.apple.com",
+                    "Referer" to "https://music.apple.com/",
+                ),
+            )
+            if (code == 401) {
+                developerToken = ""
+                tokenExpires = Instant.DISTANT_PAST
+            }
+            val songs = body?.jsonObject
+                ?.get("results")?.jsonObject
+                ?.get("songs")?.jsonObject
+                ?.get("data")?.jsonArray
+                ?: throw ZarzException("Apple Music search failed (HTTP $code)")
+            return songs.mapNotNull { element ->
+                val song = element.jsonObject
+                val id = song.str("id").ifBlank { return@mapNotNull null }
+                val attr = song["attributes"]?.jsonObject ?: return@mapNotNull null
+                val artwork = attr["artwork"]?.jsonObject
+                val cover = artwork?.str("url")
+                    ?.replace("{w}", "600")
+                    ?.replace("{h}", "600")
+                LosslessTrack(
+                    id = id,
+                    title = attr.str("name"),
+                    artist = attr.str("artistName"),
+                    album = attr.str("albumName").ifBlank { null },
+                    durationSec = attr["durationInMillis"]?.jsonPrimitive?.intOrNull?.div(1000),
+                    coverUrl = cover,
+                    explicit = attr.str("contentRating").equals("explicit", ignoreCase = true),
+                )
+            }
+        }
+
+        override suspend fun stream(trackId: String): LosslessStream? {
+            val id = trackId.trim()
+            if (id.isBlank()) return null
+            val trackUrl = "https://music.apple.com/$storefront/song/$id"
+            val startedAt = Clock.System.now()
+            val ticketPayload = session.post(
+                "/tickets",
+                buildJsonObject {
+                    put("capability", "download_ticket")
+                    put("provider", "app")
+                    put("resource_hash", ZarzSession.sha256Hex("apple:track:${trackUrl.lowercase()}"))
+                },
+            )
+            val ticket = (ticketPayload.str("ticket_id").ifBlank { ticketPayload.str("ticket") })
+                .ifBlank { throw ZarzException("Apple Music ticket response held no ticket") }
+            val ticketAt = Clock.System.now()
+            val payload = session.post(
+                "/dl/app/download",
+                buildJsonObject {
+                    put("url", trackUrl)
+                    put("codec", "alac")
+                },
+                mapOf("X-Zarz-Ticket" to ticket),
+            )
+            slowBroker("Apple Music", id, startedAt, ticketAt)
+            val direct = payload.str("download_url").ifBlank { payload.str("url") }
+            if (direct.isNotBlank()) {
+                return LosslessStream(
+                    url = direct,
+                    format = StreamFormat(
+                        codec = payload.str("codec").ifBlank { "alac" },
+                        sampleRateHz = payload["sample_rate"]?.jsonPrimitive?.intOrNull
+                            ?: payload["sampleRate"]?.jsonPrimitive?.intOrNull,
+                        bitDepth = payload["bit_depth"]?.jsonPrimitive?.intOrNull
+                            ?: payload["bitDepth"]?.jsonPrimitive?.intOrNull,
+                    ),
+                )
+            }
+            val jobId = payload.str("job_id").ifBlank { return null }
+            repeat(30) {
+                delay(1_000)
+                val status = session.get("/dl/app/status/${jobId.encodeURLParameter()}")
+                val url = status.str("download_url").ifBlank { status.str("url") }
+                if (url.isNotBlank()) {
+                    return LosslessStream(
+                        url = url,
+                        format = StreamFormat(
+                            codec = status.str("codec").ifBlank { "alac" },
+                            sampleRateHz = status["sample_rate"]?.jsonPrimitive?.intOrNull,
+                            bitDepth = status["bit_depth"]?.jsonPrimitive?.intOrNull,
+                        ),
+                    )
+                }
+                val st = status.str("status").lowercase()
+                if (st in setOf("failed", "error", "cancelled")) return null
+            }
+            return null
+        }
+
+        private suspend fun httpText(url: String): Pair<Int, String?> = withContext(ioDispatcher) {
+            val response = NetHttp.execute(
+                HttpRequest(
+                    url = url,
+                    method = "GET",
+                    headers = mapOf(
+                        "Accept" to "text/html,application/xhtml+xml",
+                        "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                    ),
+                    callTimeoutMs = 20_000L,
+                ),
+            )
+            response.code to response.text().takeIf { response.isSuccessful }
+        }
+    }
+
+
+        companion object {
         private const val TAG = "Luvio"
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -238,7 +493,7 @@ sealed class LosslessProvider(val id: String, val label: String, appVersion: Str
          */
         const val userAgent: String = "Mornye/5.4.0"
 
-        val all: List<LosslessProvider> get() = listOf(Tidal, Qobuz)
+        val all: List<LosslessProvider> get() = listOf(Tidal, Qobuz, Amazon, AppleMusic)
 
         fun byId(id: String): LosslessProvider? = all.firstOrNull { it.id == id }
 

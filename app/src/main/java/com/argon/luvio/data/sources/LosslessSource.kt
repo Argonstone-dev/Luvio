@@ -73,6 +73,8 @@ class LosslessSource(
 
         fun providerFor(kind: SourceKind): LosslessProvider = when (kind) {
             SourceKind.QOBUZ -> LosslessProvider.Qobuz
+            SourceKind.AMAZON -> LosslessProvider.Amazon
+            SourceKind.APPLE_MUSIC -> LosslessProvider.AppleMusic
             else -> LosslessProvider.Tidal
         }
 
@@ -89,8 +91,12 @@ class LosslessSource(
         fun lossesOf(provider: LosslessProvider): Flow<Unit> =
             provider.session.lost.onSubscription { if (provider.session.expired.value) emit(Unit) }
 
-        fun kindOf(provider: LosslessProvider): SourceKind =
-            if (provider == LosslessProvider.Qobuz) SourceKind.QOBUZ else SourceKind.TIDAL
+        fun kindOf(provider: LosslessProvider): SourceKind = when (provider) {
+            LosslessProvider.Qobuz -> SourceKind.QOBUZ
+            LosslessProvider.Amazon -> SourceKind.AMAZON
+            LosslessProvider.AppleMusic -> SourceKind.APPLE_MUSIC
+            else -> SourceKind.TIDAL
+        }
 
         /** Whether lossless is in use on the phones: the quality for the connection in hand asks for it. */
         val losslessInUse: Flow<Boolean> = combine(
